@@ -1,5 +1,5 @@
 <p align="center" style="text-align: center;">
-  <img src="https://raw.githubusercontent.com/BareMinimumStudios/playerex/1.21.1/src/main/resources/assets/playerex/icon.png" alt="PlayerEx book icon" width="128">
+  <img src="https://raw.githubusercontent.com/BareMinimumStudios/playerex/1.21.1/docs/branding/playerex-banner.png" alt="PlayerEx banner" width="1080">
 </p>
 
 <p align="center" style="text-align: center;">

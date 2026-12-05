@@ -1,5 +1,5 @@
 <p align="center" style="text-align: center;">
-  <img src="src/main/resources/assets/playerex/icon.png" alt="PlayerEx book icon" width="128">
+  <img src="docs/branding/playerex-banner.png" alt="PlayerEx banner" width="1080">
 </p>
 
 <p align="center" style="text-align: center;">
@@ -60,7 +60,7 @@ Use the same PlayerEx version on the server and clients. For relic rings and amu
 
 ## For pack makers and contributors
 
-[Commands](docs/COMMANDS.md) · [Save compatibility](docs/SAVE_COMPATIBILITY.md) · [Feature audit](docs/FEATURE_PARITY.md) · [Build and release guide](docs/RELEASING.md) · [License](LICENSE) · [Copy-ready marketplace description](docs/MODRINTH_CURSEFORGE.md)
+[Commands](docs/COMMANDS.md) · [Save compatibility](docs/SAVE_COMPATIBILITY.md) · [Build and release guide](docs/RELEASING.md) · [License](LICENSE) · [Copy-ready marketplace description](docs/MODRINTH_CURSEFORGE.md)
 
 PlayerEx builds on CleverNucleus’s PlayerEx and the work of the PlayerEx, WizardEx, and RelicEx contributors.
 

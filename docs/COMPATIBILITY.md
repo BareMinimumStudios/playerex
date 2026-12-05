@@ -25,7 +25,7 @@ Missing optional schools reject new allocations but retain saved owned points fo
 
 Old binary addons and old owo UI extensions require a source port. No live CCA, Endec, owo networking, Additional Entity Attributes or Offline Player Cache dependency is restored.
 
-See [feature audit](FEATURE_PARITY.md) for tested behavior and connected-client/lifecycle limitations.
+Background integrated-server checks on Fabric and NeoForge covered Data Attributes 3.1.1, bundled Remnant 3.0.1, attribute allocation, death resets and saved dimension unlocks. The packaged NeoForge client also displayed both optional magic tabs together. Fabric used a development client. The optional Fabric mana layout and dedicated multiplayer were outside these checks.
 
 ## Configurable magic and dimension progression (5.1.0)
 
