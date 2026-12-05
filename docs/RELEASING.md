@@ -10,7 +10,7 @@ The release script checks the version, dated changelog section, loader metadata,
 
 Keep configuration caching and parallel project execution disabled in `gradle.properties`. The current Cloche NeoForge patcher resolves dependencies during task execution; enabling configuration caching can make a fresh runner fail with an exclusive-lock error. Gradle's normal build cache remains enabled.
 
-The build resolves public dependencies through Modrinth Maven. `libraries.toml` pins Data Attributes 3.0.0 to `tyrHzydP` (Fabric) and `hLnhUxoL` (NeoForge), and Remnant 3.0.0 to `7AYXvK88` (Fabric) and `Twla1z8f` (NeoForge). When updating Remnant, update the expected SHA-512 values in `scripts/release.py` from the public Modrinth version metadata as well. A dependency update needs a build and runtime check on both loaders.
+The build resolves public dependencies through Modrinth Maven. `libraries.toml` pins Data Attributes 3.1.1 to `JYzapxf4` (Fabric) and `YD4tODR4` (NeoForge), and Remnant 3.0.1 to `wAxa4sml` (Fabric) and `twHaheo4` (NeoForge). When updating Remnant, update the expected SHA-512 values in `scripts/release.py` from the public Modrinth version metadata as well. A dependency update needs a build and runtime check on both loaders.
 
 Before calling a build ready, check the GUI, tooltips, armor and connected-player lifecycle in-game. Compilation and a dedicated-server test cannot verify those client behaviors.
 
@@ -22,8 +22,8 @@ The publish workflow follows Remnant's mc-publish setup: one verified build, sep
 
 Add these repository or organization Actions secrets:
 
-- `MODRINTH_TOKEN`: permission to upload to PlayerEx DC, project `4UKlJSdk`.
-- `CURSEFORGE_TOKEN`: permission to upload to PlayerEx DC, project `958325`.
+- `MODRINTH_TOKEN`: permission to upload to PlayerEx, project `4UKlJSdk`.
+- `CURSEFORGE_TOKEN`: permission to upload to PlayerEx, project `958325`.
 
 `GITHUB_TOKEN` is supplied by GitHub. No token belongs in source files.
 
@@ -49,8 +49,8 @@ Publishing marks Ranged Weapon API, More RPG Library, Spell Power and Spell Engi
 
 Keep future notes under `[Unreleased]`. Before a release, move them into `## [version] - YYYY-MM-DD`, using only the relevant Added, Changed, Deprecated, Removed, Fixed or Security sections. `scripts/release.py` extracts that release alone for every destination. Link release headings to their GitHub tag comparisons and advance the Unreleased link after each version bump.
 
-`README.md` is the GitHub overview. `docs/MODRINTH.md` and `docs/CURSEFORGE.md` provide ready-to-paste marketplace descriptions. Keep both aligned with the player-facing content in the README. They use ordinary Markdown and clickable image buttons.
+`README.md` is the GitHub overview. `docs/MODRINTH_CURSEFORGE.md` is the shared copy-ready description for both marketplaces. Keep their player-facing information aligned.
 
-Screenshots live in `docs/images/`. Attributes is the main image; Combat Stats and Spell Schools appear smaller below it. The README uses repository-relative links. Marketplace descriptions use raw GitHub URLs targeting `1.21.1`, where the images are currently published. Keep `docs/images/` and `docs/branding/` on that branch and keep their filenames stable. If the release later moves to `main`, update the image URLs only after the assets exist there.
+Screenshots live in `docs/images/`. The gallery starts with Attributes and includes Combat Stats, the inventory shortcut, and both optional magic tabs. The README uses local paths. The shared listing loads the same images from the GitHub `1.21.1` branch, so publish the images there before pasting the description.
 
 Standalone WizardEx and RelicEx are deprecated: their content is included in PlayerEx 5.0.0. Keep that notice in the project descriptions and release notes so users know to remove the old addon JARs when setting up this port.

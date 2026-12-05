@@ -13,7 +13,7 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 MC = "1.21.1"
-REMNANT_SHA512 = {'fabric': '4bd42c30e0ab3be48ba18c4858fbc659e3b90d4fb057b30b2fd8be5cfc806478570b2eb481422153be30d551a3358a08720e837e2617a163bc408a8737bdf3ed', 'neoforge': '87e634e5a0306dfded3f1a44f32e3533d69d7f36f769e5e73e895ebee4a7578619a2511fbfed4dcf9e14e48719dc8f9b05138dab52dedf7afa47b5cc79fbb4ec'}
+REMNANT_SHA512 = {'fabric': 'aade3ba83f79721890c9c6891550e547c2c423b77c5c00443805261a79e584400e864072d83634b5118957fe583179a42f0a55786ca641bf8e6e16af134b113d', 'neoforge': '165ac5c165d762df3daa8e9ec0da8f51558face42aaefcaa6d48b1785b2483906e26d01c4d3c8bf8a4018cdec99a8daee706f7c88449e439bcb8aee890e9b12a'}
 
 
 def release_metadata():
@@ -84,22 +84,22 @@ def verify_jar(path, loader, version):
                 assert metadata["id"] == "playerex" and metadata["version"] == version
                 assert "irons_spellbooks" not in metadata.get("depends", {})
                 assert "irons_spellbooks" not in metadata.get("suggests", {})
-                assert metadata["depends"]["remnant"] == ">=3.0.0"
-                assert metadata["depends"]["data_attributes"] == ">=3.0.0"
+                assert metadata["depends"]["remnant"] == ">=3.0.1"
+                assert metadata["depends"]["data_attributes"] == ">=3.1.1"
                 assert nested[0] in [item["file"] for item in metadata["jars"]]
-                assert json.loads(dep.read("fabric.mod.json"))["version"] == "3.0.0"
+                assert json.loads(dep.read("fabric.mod.json"))["version"] == "3.0.1"
             else:
                 metadata = tomllib.loads(jar.read("META-INF/neoforge.mods.toml").decode())
                 assert any(m["modId"] == "playerex" and m["version"] == version for m in metadata["mods"])
                 dependencies = {d["modId"]: d for d in metadata["dependencies"]["playerex"]}
                 assert dependencies["irons_spellbooks"]["type"] == "optional"
                 assert dependencies["irons_spellbooks"]["versionRange"] == "[1.21.1-3.16.4,)"
-                for name in ("remnant", "data_attributes"):
+                for name, minimum in (("remnant", "3.0.1"), ("data_attributes", "3.1.1")):
                     assert dependencies[name]["type"] == "required"
-                    assert dependencies[name]["versionRange"] == "[3.0.0,)"
+                    assert dependencies[name]["versionRange"] == f"[{minimum},)"
                 nested_metadata = json.loads(jar.read("META-INF/jarjar/metadata.json"))
                 assert nested[0] in [item["path"] for item in nested_metadata["jars"]]
-                assert tomllib.loads(dep.read("META-INF/neoforge.mods.toml").decode())["mods"][0]["version"] == "3.0.0"
+                assert tomllib.loads(dep.read("META-INF/neoforge.mods.toml").decode())["mods"][0]["version"] == "3.0.1"
         for name in names:
             if name.endswith(".json"):
                 value = json.loads(jar.read(name))

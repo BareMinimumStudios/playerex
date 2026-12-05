@@ -6,7 +6,7 @@ Minecraft 1.21.1; Java 21; Fabric and NeoForge. Common code owns gameplay, attac
 
 Public Data Attributes 3.0.0 or newer supplies attribute semantics and relationships. Fzzy Config supplies configuration. Fabric needs Fabric API 0.116.15+ and Fabric Language Kotlin 1.13.7+kotlin.2.2.21+; NeoForge needs KotlinForForge 5.11.0+. Exact loader/build versions are declared in `libraries.toml` and `build.gradle.kts`.
 
-**Remnant 3.0.0 is required and bundled as a separate nested mod on each loader.** It owns its mod ID, entrypoints and saved offline ledger. PlayerEx registers `playerex:player` directly. Loader-native PlayerEx attachments remain canonical live progression state. The public loader-specific JAR is downloaded from Modrinth Maven and nested without modifying its bytes. Its upstream license is retained in `META-INF/licenses/Remnant-LICENSE`; source is available at https://github.com/BareMinimumStudios/remnant. No separate installation is needed. Crunch is also nested.
+**Remnant 3.0.1 is required and bundled as a separate nested mod on each loader.** It owns its mod ID, entrypoints and saved offline ledger. PlayerEx registers `playerex:player` directly. Loader-native PlayerEx attachments remain canonical live progression state. The public loader-specific JAR is downloaded from Modrinth Maven and nested without modifying its bytes. Its upstream license is retained in `META-INF/licenses/Remnant-LICENSE`; source is available at https://github.com/BareMinimumStudios/remnant. No separate installation is needed. Crunch is also nested.
 
 WizardEx and RelicEx are deprecated as standalone addons because their content is built into PlayerEx 5.0.0. The old addon JARs are not compatible with this port.
 

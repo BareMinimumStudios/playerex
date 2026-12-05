@@ -5,6 +5,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Changed
+
+- Update bundled Remnant to 3.0.1 and require Data Attributes 3.1.1 on Fabric and NeoForge.
+
+### Fixed
+
+- Preserve the original tab edges, stone corners, and level badge ornament when resizing the character screen.
+
 ## [5.1.1] - 2026-11-27
 
 ### Changed

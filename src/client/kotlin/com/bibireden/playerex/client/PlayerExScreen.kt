@@ -121,9 +121,9 @@ class PlayerExScreen : Screen(tr("title")) {
             g.pose().pushPose(); g.pose().translate(originX + lx * scale, originY + ly * scale, 0f); g.pose().scale(scale, scale, 1f)
             if (background != null) {
                 if (background == "top_tab") {
-                    assetSlice(g, background, 0, 0, 6, lh, 0, 0, 6, 19, 36, 19)
-                    assetSlice(g, background, 6, 0, lw - 12, lh, 16, 0, 1, 19, 36, 19)
-                    assetSlice(g, background, lw - 6, 0, 6, lh, 30, 0, 6, 19, 36, 19)
+                    assetSlice(g, background, 0, 0, 10, lh, 0, 0, 10, 19, 36, 19)
+                    assetSlice(g, background, 10, 0, lw - 20, lh, 18, 0, 1, 19, 36, 19)
+                    assetSlice(g, background, lw - 10, 0, 10, lh, 26, 0, 10, 19, 36, 19)
                 } else texture(g, background, 0, 0, lw, lh, 19, 55)
             }
             val selected = background == "top_tab" && message.string == tr(page.key).string
@@ -138,14 +138,16 @@ class PlayerExScreen : Screen(tr("title")) {
             if (control == Control.LEVEL && active && isHoveredOrFocused) {
                 // Follow the curved end cap instead of highlighting its rectangular hitbox.
                 g.fill(1, 2, lw - 1, lh - 2, 0x506F582B)
-            } else if (control != Control.INVENTORY && ((active && isHoveredOrFocused) || selected)) {
-                val inset = if (background == "top_tab") 4 else 1
-                val top = if (background == "top_tab") 4 else 1
-                g.fill(inset, top, lw - inset, lh - 2, 0x305F512D)
-                if (!selected || isHoveredOrFocused) g.fill(inset, top, lw - inset, top + 1, opaque(GOLD))
-                if (!selected || isHoveredOrFocused) g.fill(inset, top, inset + 1, lh - 2, opaque(GOLD))
-                if (!selected || isHoveredOrFocused) g.fill(lw - inset - 1, top, lw - inset, lh - 2, opaque(GOLD))
-                g.fill(inset, lh - 3, lw - inset, lh - 2, (0xFF000000L or GOLD.toLong()).toInt())
+            } else if (background == "top_tab") {
+                if (selected || isHoveredOrFocused) {
+                    g.fill(10, lh - 3, lw - 10, lh - 2, opaque(if (selected) GOLD else MUTED))
+                }
+            } else if (control != Control.INVENTORY && active && isHoveredOrFocused) {
+                g.fill(1, 1, lw - 1, lh - 2, 0x305F512D)
+                g.fill(1, 1, lw - 1, 2, opaque(GOLD))
+                g.fill(1, 1, 2, lh - 2, opaque(GOLD))
+                g.fill(lw - 2, 1, lw - 1, lh - 2, opaque(GOLD))
+                g.fill(1, lh - 3, lw - 1, lh - 2, opaque(GOLD))
             }
             when (control) {
                 Control.CLOSE -> {
@@ -252,15 +254,16 @@ class PlayerExScreen : Screen(tr("title")) {
         val crestLeft = (PANEL_WIDTH - crestWidth) / 2
         val railWidth = crestLeft - capWidth
         slice(g, 0, 0, capWidth, 50, 0, 0, capWidth, 50)
-        slice(g, capWidth, 0, railWidth, 28, 48, 0, 1, 28)
+        slice(g, capWidth, 0, railWidth, 29, 48, 0, 1, 29)
         slice(g, crestLeft, 0, crestWidth, 50, capWidth, 0, crestWidth, 50)
-        slice(g, crestLeft + crestWidth, 0, railWidth, 28, 128, 0, 1, 28)
+        slice(g, crestLeft + crestWidth, 0, railWidth, 29, 128, 0, 1, 29)
         slice(g, PANEL_WIDTH - capWidth, 0, capWidth, 50, 120, 0, capWidth, 50)
-        slice(g, 0, 50, 6, panelHeight - 58, 0, 50, 6, 146)
-        slice(g, PANEL_WIDTH - 6, 50, 6, panelHeight - 58, 170, 50, 6, 146)
-        slice(g, 0, panelHeight - 8, 6, 8, 0, 196, 6, 8)
-        slice(g, 6, panelHeight - 8, PANEL_WIDTH - 12, 8, 80, 196, 1, 8)
-        slice(g, PANEL_WIDTH - 6, panelHeight - 8, 6, 8, 170, 196, 6, 8)
+        // Extend a straight row instead of stretching pixels from the lower artwork.
+        slice(g, 0, 50, 6, panelHeight - 64, 0, 100, 6, 1)
+        slice(g, PANEL_WIDTH - 6, 50, 6, panelHeight - 64, 170, 100, 6, 1)
+        slice(g, 0, panelHeight - 14, 12, 14, 0, 190, 12, 14)
+        slice(g, 12, panelHeight - 14, PANEL_WIDTH - 24, 14, 80, 190, 1, 14)
+        slice(g, PANEL_WIDTH - 12, panelHeight - 14, 12, 14, 164, 190, 12, 14)
     }
     private fun attributes(g: GuiGraphics, mx: Int, my: Int) {
         val state = ClientPlayerExState.current()
@@ -366,9 +369,10 @@ class PlayerExScreen : Screen(tr("title")) {
     private fun footer(g: GuiGraphics) {
         val state = ClientPlayerExState.current(); val xp = minecraft?.player?.experienceLevel ?: 0; val needed = displayedCost
         val max = state.level >= currentLevelCap()
-        assetSlice(g, "bottom_hud_disconnected", 9, panelHeight - 45, 44, 34, 0, 0, 44, 34, 159, 34)
-        assetSlice(g, "bottom_hud_disconnected", 53, panelHeight - 45, PANEL_WIDTH - 93, 34, 90, 0, 1, 34, 159, 34)
-        assetSlice(g, "bottom_hud_disconnected", PANEL_WIDTH - 40, panelHeight - 45, 16, 34, 143, 0, 16, 34, 159, 34)
+        // Keep the badge and its tapered ornament together; extend the flat track.
+        assetSlice(g, "bottom_hud_disconnected", 9, panelHeight - 45, 100, 34, 0, 0, 100, 34, 159, 34)
+        assetSlice(g, "bottom_hud_disconnected", 109, panelHeight - 45, PANEL_WIDTH - 153, 34, 120, 0, 1, 34, 159, 34)
+        assetSlice(g, "bottom_hud_disconnected", PANEL_WIDTH - 44, panelHeight - 45, 20, 34, 139, 0, 20, 34, 159, 34)
         // Visible inner face: source x=11..38, y=10..32, translated by (9, panelHeight-45).
         displayText(g, Component.literal(state.level.toString()), 34f, panelHeight - 28f, 1.25f, 24f)
         // The supplied 92×3 gold strip belongs in the HUD's recessed lane (source rows 24–26).
