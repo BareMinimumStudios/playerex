@@ -33,7 +33,18 @@ NeoForge's `config/playerex/magic.json5` is server-synced through Fzzy Config, i
 
 Spell-level restrictions default off; scroll restrictions default off and creative bypass defaults on. If enabled, checks run on the server's cancellable pre-cast event for spellbooks, swords and optionally scrolls. Command/non-player casts and unrecognized addon schools are left alone. Owned allocation counts determine access independently of gear. A requirements list entry corresponds to each spell level, and higher levels than the configured list remain locked. Invalid lists fall back to the default. Nine built-in Iron's schools are supported; adding a completely new allocation school requires a registration change. Existing RPG Series relationships continue to use Data Attributes.
 
-Both loaders expose `dimensionCapsEnabled`, `startingDimensionCap` and `dimensionLevelCaps` in the existing server config. Rules are re-evaluated from saved visits, bounded by the global level attribute maximum. Visits survive death, reset stones and progression resets. Current dimensions are recorded on login and during play even while caps are disabled. Historical visits from before the update cannot be reconstructed. The feature does not grant levels or XP, alter the Nether portal, or lower existing levels.
+Open **PlayerEx > Player progression** on either loader. The server controls these settings. Leave a field at `-1` to inherit the pack default. Set it to `0` to stop new purchases. Lowering a limit keeps saved levels and allocations.
+
+| Setting | Example | Effect |
+| --- | --- | --- |
+| `maxPlayerLevel` | 200 | Players can level past the usual 100. |
+| `maxAttributePoints` | 80 | Each primary attribute can take 80 points. |
+| `maxSchoolPoints` | 40 | Each RPG or Iron's school can take 40 points. |
+| `pointLimits` | `{strength: 150, iron_school_ice: 20}` | Individual entries take priority. Remove an entry or set it to -1 to use its group limit. |
+
+Use allocation names such as `spell_power_fire` for RPG Fire and `iron_school_fire` for Iron's Fire. Check casting thresholds before limiting a school. These settings govern progression, while Data Attributes still defines relationships and derived stats.
+
+Both loaders expose `dimensionCapsEnabled`, `startingDimensionCap` and `dimensionLevelCaps` in the existing server config. Rules are re-evaluated from saved visits, bounded by the maximum player level. Visits survive death, reset stones and progression resets. Current dimensions are recorded on login and during play even while caps are disabled. Historical visits from before the update cannot be reconstructed. The feature does not grant levels or XP, alter the Nether portal, or lower existing levels.
 
 ## Pufferfish's Skills on NeoForge
 

@@ -2,6 +2,7 @@ package com.bibireden.playerex.config
 
 import com.bibireden.playerex.PlayerEX
 import com.bibireden.playerex.math.FormulaEngine
+import com.bibireden.playerex.math.ProgressionLimits
 import me.fzzyhmstrs.fzzy_config.annotations.RootConfig
 import me.fzzyhmstrs.fzzy_config.annotations.Version
 import me.fzzyhmstrs.fzzy_config.api.FileType
@@ -18,15 +19,30 @@ import me.fzzyhmstrs.fzzy_config.validation.misc.ValidatedString
 class PlayerExConfig : Config(PlayerEX.id("config")) {
     @Translatable.Name("Player progression")
     val progressionGroup = ConfigGroup("progression", false)
+    @Translatable.Name("Maximum player level")
+    @Translatable.Desc("Set a level such as 200, or use -1 for the pack default (normally 100). Zero stops leveling. Dimension unlocks cannot exceed this limit.")
+    var maxPlayerLevel: Int = -1
+    @Translatable.Name("Maximum points per primary attribute")
+    @Translatable.Desc("Maximum points you can spend in each of the six attributes. Use -1 for pack defaults, 0 to stop new spending. Existing points are kept.")
+    var maxAttributePoints: Int = -1
+    @Translatable.Name("Maximum points per spell school")
+    @Translatable.Desc("Each available school has its own allowance. -1 keeps pack defaults. Check Iron's casting requirements before lowering this.")
+    var maxSchoolPoints: Int = -1
+    @Translatable.Name("Individual point limits")
+    @Translatable.Desc("Override one limit by name, e.g. strength = 150, spell_power_fire = 40 or iron_school_ice = 60. Remove the entry or use -1 to follow the group.")
+    var pointLimits: Map<String, Int> = mapOf("strength" to -1)
     @Translatable.Name("Skill points per level up")
+    @Translatable.Desc("Points earned for each PlayerEx level. Changing this affects future levels only.")
     var skillPointsPerLevelUp: Int = 1
     @Translatable.Name("Level formula")
     @Translatable.Desc("XP levels charged for each PlayerEx level. Variable x is the next level. Invalid expressions retain the previous valid formula.")
     var levelFormula = ValidatedString(FormulaEngine.DEFAULT_LEVEL_FORMULA)
     @Translatable.Name("Reset progression on death")
+    @Translatable.Desc("Clear levels, allocations and unspent points on death. Visited dimensions stay unlocked.")
     var resetOnDeath: Boolean = false
     @Translatable.Name("Disable PlayerEx menu")
     @ConfigGroup.Pop
+    @Translatable.Desc("Hide the character menu for everyone on this server. Saved progress is kept.")
     var disableUI: Boolean = false
 
     @Translatable.Name("Dimension-unlocked level caps")
@@ -35,7 +51,7 @@ class PlayerExConfig : Config(PlayerEX.id("config")) {
     @Translatable.Desc("Use visited dimensions to unlock higher PlayerEx levels. Returning home or dying does not remove an unlock. Existing levels are never reduced.")
     var dimensionCapsEnabled: Boolean = false
     @Translatable.Name("Starting level cap")
-    @Translatable.Desc("Cap before any dimension rule unlocks a higher value. The global Data Attributes level maximum still applies.")
+    @Translatable.Desc("Cap before any dimension rule unlocks a higher value. Maximum player level still applies.")
     var startingDimensionCap: Int = 10
     @Translatable.Name("Dimension level caps")
     @Translatable.Desc("Dimension ID -> unlocked maximum level. Example: minecraft:overworld=10, minecraft:the_nether=20. Use -1 to unlock the global maximum. Unlisted dimensions leave the cap unchanged. Config edits re-evaluate saved visits.")
@@ -47,6 +63,7 @@ class PlayerExConfig : Config(PlayerEX.id("config")) {
     @Translatable.Name("Enable weapon leveling")
     var weaponLevelingEnabled: Boolean = true
     @Translatable.Name("Weapon max level")
+    @Translatable.Desc("Highest level a weapon can earn (0 to 10000). This is separate from your character level.")
     var weaponMaxLevel: Int = 500
     @Translatable.Name("Damage gained per level")
     var weaponDamagePerLevel: Double = 0.1
@@ -69,6 +86,7 @@ class PlayerExConfig : Config(PlayerEX.id("config")) {
     @Translatable.Name("Enable armor leveling")
     var armorLevelingEnabled: Boolean = true
     @Translatable.Name("Armor max level")
+    @Translatable.Desc("Highest level each armor piece can earn (0 to 10000).")
     var armorMaxLevel: Int = 500
     @Translatable.Name("Armor gained per level")
     var armorPerLevel: Double = 0.1
@@ -99,6 +117,7 @@ class PlayerExConfig : Config(PlayerEX.id("config")) {
     @Translatable.Name("Unlimited preserved breaks")
     var infiniteItemBreaking: Boolean = false
     @Translatable.Name("Preserved breaks before destruction")
+    @Translatable.Desc("How many times a repairable item survives breaking. Unlimited preserved breaks takes priority.")
     var timesItemCanBreak: Int = 3
     @Translatable.Name("Destroy broken Binding-cursed armor")
     var destroyCurseOfBinding: Boolean = true
@@ -130,12 +149,14 @@ class PlayerExConfig : Config(PlayerEX.id("config")) {
     @Translatable.Name("Relics: mob loot")
     val mobLootGroup = ConfigGroup("mobLoot", true)
     @Translatable.Name("Mob drop chance (%)")
+    @Translatable.Desc("Chance per eligible kill, from 0 to 100. The weights below decide which reward drops.")
     var relicMobLootChance: Int = 5
     @Translatable.Name("Require a player kill")
     var relicOnlyPlayerKills: Boolean = false
     @Translatable.Name("Dragon drops reset stone")
     var relicDragonDropsStone: Boolean = true
     @Translatable.Name("Excluded mob IDs")
+    @Translatable.Desc("Enter entity IDs such as minecraft:zombie to exclude those mobs from relic rolls.")
     var relicMobBlacklist: List<String> = emptyList()
     @Translatable.Name("Relic relative weight")
     @Translatable.Desc("Relative share of a successful mob drop, not a percentage chance. Zero removes this outcome.")
@@ -181,6 +202,7 @@ class PlayerExConfig : Config(PlayerEX.id("config")) {
     var itemXpFromBoss: Int = 100
 
     fun toSnapshot(): PlayerExConfigSnapshot = PlayerExConfigSnapshot(
+        limits = ProgressionLimits(maxPlayerLevel, maxAttributePoints, maxSchoolPoints, pointLimits),
         dimensionCapsEnabled = dimensionCapsEnabled,
         startingDimensionCap = startingDimensionCap,
         dimensionLevelCaps = dimensionLevelCaps.toMap(),

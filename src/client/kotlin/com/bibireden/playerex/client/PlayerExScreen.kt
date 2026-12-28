@@ -3,11 +3,13 @@ package com.bibireden.playerex.client
 import com.bibireden.playerex.api.attribute.PlayerEXAttributes
 import com.bibireden.playerex.compat.magic.IronMagicRules
 import com.bibireden.playerex.compat.magic.MagicIntegration
+import com.bibireden.playerex.config.PlayerExConfigSnapshot
 import com.bibireden.playerex.config.PlayerExConfigState
 import com.bibireden.playerex.math.ProgressionMath
 import com.bibireden.playerex.networking.PlayerExClientRequests
 import com.bibireden.playerex.progression.DimensionProgression
 import com.bibireden.playerex.state.ClientPlayerExState
+import com.bibireden.playerex.state.PlayerExState
 import java.util.Locale
 import kotlin.math.min
 import net.minecraft.ChatFormatting
@@ -71,6 +73,7 @@ class PlayerExScreen : Screen(tr("title")) {
         scale = min(1f, min((width - 12) / (PANEL_WIDTH + 20f), (height - 12) / (panelHeight + 20f))).coerceAtLeast(0.25f)
         originX = ((width - PANEL_WIDTH * scale) / 2).toInt()
         originY = ((height - (panelHeight - 20) * scale) / 2).toInt()
+        lastState = null
         spend.clear()
         refunds.clear()
         tooltipId = null
@@ -181,30 +184,66 @@ class PlayerExScreen : Screen(tr("title")) {
         else updateButtons()
         mana = minecraft?.player?.let(ManaPresentation::value)
     }
+    private var lastState: PlayerExState? = null
+    private var lastConfig: PlayerExConfigSnapshot? = null
+    private var lastXp = -1
+    private var lastReady = false
+
     private fun updateButtons() {
         val state = ClientPlayerExState.current()
         val ready = minecraft?.player != null && ticks >= nextRequestTick
+        val config = PlayerExConfigState.current()
+        val xp = minecraft?.player?.experienceLevel ?: 0
+        // Refresh periodically for datapack changes that do not replace the player state.
+        if (lastState === state && lastConfig === config && lastXp == xp && lastReady == ready && ticks % 20 != 0) return
+        lastState = state
+        lastConfig = config
+        lastXp = xp
+        lastReady = ready
         displayedCost = cost()
         allocationTargets.forEachIndexed { i, id ->
             if (i < spend.size) {
                 val count = state.allocations[id] ?: 0
-                spend[i].active = ready && state.skillPoints >= allocationAmount && count.toLong() + allocationAmount <=
-                    (AttributePresentation.maximum(id) ?: PlayerEXAttributes.get(id)?.maxValue ?: 0.0)
+                val limit = PlayerEXAttributes.cap(id)
+                val remaining = (limit - count).coerceAtLeast(0)
+                spend[i].active = ready && state.skillPoints >= allocationAmount && remaining >= allocationAmount
+                spend[i].tooltip = Tooltip.create(when {
+                    remaining < allocationAmount -> tr("points_left", remaining, limit)
+                    state.skillPoints < allocationAmount -> tr("missing_points", allocationAmount - state.skillPoints)
+                    else -> tr("spend_count", allocationAmount)
+                })
                 refunds[i].active = ready && state.refundablePoints >= allocationAmount && count >= allocationAmount
+                refunds[i].tooltip = Tooltip.create(when {
+                    count < allocationAmount -> tr("owned_points", count)
+                    state.refundablePoints < allocationAmount -> tr("missing_refunds", allocationAmount - state.refundablePoints)
+                    else -> tr("refund_hint")
+                })
             }
         }
-        levelButton.tooltip = Tooltip.create(if (PlayerExConfigState.current().dimensionCapsEnabled) tr("dimension_cap_hint", currentLevelCap()) else tr("level_hint"))
-        levelButton.active = ready && state.level.toLong() + levelAmount <= currentLevelCap() &&
-            (minecraft?.player?.experienceLevel ?: 0) >= displayedCost
+        val cap = currentLevelCap()
+        val remaining = (cap - state.level).coerceAtLeast(0)
+        levelButton.active = ready && remaining >= levelAmount && xp >= displayedCost
+        levelButton.tooltip = Tooltip.create(when {
+            remaining == 0 && cap < PlayerEXAttributes.cap(PlayerEXAttributes.LEVEL_ID) -> tr("dimension_cap_hint", cap)
+            remaining == 0 -> tr("level_limit", cap)
+            remaining < levelAmount -> tr("smaller_batch", remaining)
+            xp < displayedCost -> tr("missing_xp", displayedCost - xp)
+            else -> tr("buy_levels", levelAmount, displayedCost)
+        })
     }
+
     private fun currentLevelCap(): Int = DimensionProgression.maximum(
-        ClientPlayerExState.current(), (AttributePresentation.maximum(PlayerEXAttributes.LEVEL_ID) ?: 100.0).toInt())
+        ClientPlayerExState.current(), PlayerEXAttributes.cap(PlayerEXAttributes.LEVEL_ID))
+
     private fun cost(): Int {
         val level = ClientPlayerExState.current().level
         val formula = PlayerExConfigState.current().levelFormula
         if (costLevel == level && costAmount == levelAmount && costFormula == formula) return displayedCost
         costLevel = level; costAmount = levelAmount; costFormula = formula
-        return ProgressionMath.costBetweenLevels(level, level + levelAmount) { PlayerExConfigState.formulaEngine().levelCost(it.toDouble()) }
+        val target = (level.toLong() + levelAmount).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+        return ProgressionMath.costBetweenLevels(level, target) {
+            PlayerExConfigState.formulaEngine().levelCost(it.toDouble())
+        }
     }
     private fun nextAmount(current: Int): Int = AMOUNTS[(AMOUNTS.indexOf(current) + 1) % AMOUNTS.size]
 
@@ -219,7 +258,7 @@ class PlayerExScreen : Screen(tr("title")) {
         texture(g, "ivy", PANEL_WIDTH - 45, -12, 61, 89, 61, 89)
         texture(g, "right_tab", PANEL_WIDTH - 1, 45, 19, 55, 19, 55)
         displayText(g, Component.literal(tr(page.key).string.uppercase(Locale.ROOT)), 80f, 9f, 1.2f, 132f, bold = false)
-        displayText(g, tr("level", ClientPlayerExState.current().level), 239f, 9f, 1.2f, 94f, outline = true)
+        displayText(g, tr("level_progress", ClientPlayerExState.current().level, currentLevelCap()), 239f, 9f, 1.2f, 94f, outline = true)
         when (page) {
             Page.ATTRIBUTES -> attributes(g, mouseX, mouseY)
             Page.COMBAT -> combat(g, mouseX, mouseY)
@@ -265,6 +304,16 @@ class PlayerExScreen : Screen(tr("title")) {
         slice(g, 12, panelHeight - 14, PANEL_WIDTH - 24, 14, 80, 190, 1, 14)
         slice(g, PANEL_WIDTH - 12, panelHeight - 14, 12, 14, 164, 190, 12, 14)
     }
+    private fun allocationRow(g: GuiGraphics, id: ResourceLocation, x: Int, y: Int) {
+        val count = ClientPlayerExState.current().allocations[id] ?: 0
+        val cap = PlayerEXAttributes.cap(id)
+        val label = Component.literal(if (cap == Int.MAX_VALUE) count.toString() else "$count/$cap")
+        val right = 137 - textWidth(label)
+        val width = ((right - x - 4) / BODY_SCALE).toInt().coerceAtLeast(0)
+        text(g, Component.literal(font.plainSubstrByWidth(AttributePresentation.name(id).string, width)), x, y, WHITE)
+        text(g, label, right, y, if (count >= cap) 0x9DDB90 else GOLD)
+    }
+
     private fun attributes(g: GuiGraphics, mx: Int, my: Int) {
         val state = ClientPlayerExState.current()
         text(g, tr("skill_points", state.skillPoints), 12, 48, WHITE)
@@ -272,10 +321,7 @@ class PlayerExScreen : Screen(tr("title")) {
         primary.forEachIndexed { i, id ->
             val y = 80 + i * 22
             texture(g, icons[i], 12, y - 2, 13, 13, 13, 13)
-            text(g, AttributePresentation.name(id), 28, y, WHITE)
-            val cap = (AttributePresentation.maximum(id) ?: PlayerEXAttributes.get(id)?.maxValue ?: 100.0).toInt()
-            val count = Component.literal("${state.allocations[id] ?: 0}/$cap")
-            text(g, count, 137 - textWidth(count), y, GOLD)
+            allocationRow(g, id, 28, y)
             // Light row guides leave the supplied ornate dividers for section headings.
             g.fill(28, y + 16, 163, y + 17, 0x405F685D)
             hover(id, 12, y - 2, 125, 15, mx, my)
@@ -314,9 +360,7 @@ class PlayerExScreen : Screen(tr("title")) {
         allocationTargets.forEachIndexed { i, allocation ->
             val y = 80 + i * allocationRowSpacing
             SpellSchoolSymbols.icon(allocation)?.let { text(g, it, 12, y, WHITE) }
-            text(g, AttributePresentation.name(allocation), 23, y, WHITE)
-            val count = Component.literal((state.allocations[allocation] ?: 0).toString())
-            text(g, count, 137 - textWidth(count), y, GOLD)
+            allocationRow(g, allocation, 23, y)
             hover(allocation, 12, y - 2, 125, 15, mx, my)
         }
         if (allocationTargets.isEmpty()) {
@@ -368,7 +412,7 @@ class PlayerExScreen : Screen(tr("title")) {
     }
     private fun footer(g: GuiGraphics) {
         val state = ClientPlayerExState.current(); val xp = minecraft?.player?.experienceLevel ?: 0; val needed = displayedCost
-        val max = state.level >= currentLevelCap()
+        val cap = currentLevelCap()
         // Keep the badge and its tapered ornament together; extend the flat track.
         assetSlice(g, "bottom_hud_disconnected", 9, panelHeight - 45, 100, 34, 0, 0, 100, 34, 159, 34)
         assetSlice(g, "bottom_hud_disconnected", 109, panelHeight - 45, PANEL_WIDTH - 153, 34, 120, 0, 1, 34, 159, 34)
@@ -376,15 +420,19 @@ class PlayerExScreen : Screen(tr("title")) {
         // Visible inner face: source x=11..38, y=10..32, translated by (9, panelHeight-45).
         displayText(g, Component.literal(state.level.toString()), 34f, panelHeight - 28f, 1.25f, 24f)
         // The supplied 92×3 gold strip belongs in the HUD's recessed lane (source rows 24–26).
-        val fill = (243 * (if (max || needed <= 0) 1.0 else (xp.toDouble() / needed).coerceIn(0.0, 1.0))).toInt()
+        val fill = (243 * (if (state.level >= cap || needed <= 0) 1.0 else (xp.toDouble() / needed).coerceIn(0.0, 1.0))).toInt()
         if (fill > 0) {
             g.enableScissor(originX + (55 * scale).toInt(), originY + ((panelHeight - 21) * scale).toInt(),
                 originX + ((55 + fill) * scale).toInt(), originY + ((panelHeight - 18) * scale).toInt())
             texture(g, "progress_bar_bottom", 55, panelHeight - 21, 243, 3, 92, 3)
             g.disableScissor()
         }
-        val capLabel = if (PlayerExConfigState.current().dimensionCapsEnabled) tr("dimension_cap", currentLevelCap()) else tr("max_level")
-        centered(g, if (max) capLabel else tr("xp", xp, needed), PANEL_WIDTH / 2, panelHeight - 40, WHITE)
+        val status = when {
+            state.level >= cap -> tr("dimension_cap", cap)
+            levelAmount > cap - state.level -> tr("smaller_batch", cap - state.level)
+            else -> tr("xp", xp, needed)
+        }
+        centered(g, status, PANEL_WIDTH / 2, panelHeight - 40, WHITE)
     }
     private fun bar(g: GuiGraphics, x: Int, y: Int, w: Int, name: String, fraction: Double) {
         texture(g, "progress_bar_empty", x, y, w, 8, 122, 8)

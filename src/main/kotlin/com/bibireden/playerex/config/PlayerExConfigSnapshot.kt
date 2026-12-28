@@ -1,10 +1,12 @@
 package com.bibireden.playerex.config
 
 import com.bibireden.playerex.math.FormulaEngine
+import com.bibireden.playerex.math.ProgressionLimits
 import net.minecraft.resources.ResourceLocation
 
 /** Loader-neutral values consumed by common code. Fzzy classes stay in loader source sets. */
 data class PlayerExConfigSnapshot(
+    val limits: ProgressionLimits = ProgressionLimits(),
     val dimensionCapsEnabled: Boolean = false,
     val startingDimensionCap: Int = 10,
     val dimensionLevelCaps: Map<String, Int> = mapOf("minecraft:overworld" to 10, "minecraft:the_nether" to 20, "minecraft:the_end" to -1),
@@ -58,6 +60,7 @@ data class PlayerExConfigSnapshot(
     val armorFormula: String = FormulaEngine.DEFAULT_ITEM_FORMULA
 ) {
     fun normalized(): PlayerExConfigSnapshot = copy(
+        limits = limits.normalized(),
         startingDimensionCap = startingDimensionCap.coerceAtLeast(0),
         dimensionLevelCaps = dimensionLevelCaps.filterKeys { ResourceLocation.tryParse(it) != null }.mapValues { it.value.coerceAtLeast(-1) },
         relicDimensionRules = relicDimensionRules.filter { (id, values) -> ResourceLocation.tryParse(id) != null && values.size == 8 }.mapValues { (_, values) -> listOf(values[0].coerceIn(0, 200)) + values.drop(1).map { it.coerceIn(0, 100) } },

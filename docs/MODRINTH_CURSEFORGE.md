@@ -30,6 +30,7 @@ Your gear grows with you, too. Level weapons and armor, hunt for relics, and use
 
 - **RPG Spell Schools** appears with Spell Power. More RPG Library adds more schools. On Fabric, Spell Engine and Mana Attributes let eligible spells use mana when you run short of runes.
 - **Iron’s Spell Schools** appears with Iron’s Spells ’n Spellbooks on NeoForge. Put points into its nine schools and see the bonuses on a separate tab.
+- Set the maximum level and point limits right in **PlayerEx > Player progression**. Your character sheet shows how far you can go.
 - Pack makers can enable spell-level requirements for Iron’s or let players unlock higher level caps by visiting new dimensions. Both options start off disabled.
 
 ## The screens

@@ -14,12 +14,9 @@ import com.bibireden.playerex.registry.RefundConditionRegistry
 import com.bibireden.playerex.state.PlayerAttributeReconciler
 import com.bibireden.playerex.state.PlayerExState
 import com.bibireden.playerex.state.PlayerStateService
-import kotlin.math.floor
 import kotlin.math.round
-import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.resources.ResourceLocation
 import net.minecraft.server.level.ServerPlayer
-import net.minecraft.world.entity.ai.attributes.RangedAttribute
 
 /** Server-authoritative PlayerEx progression transactions. */
 object PlayerProgression {
@@ -48,7 +45,7 @@ object PlayerProgression {
         if (amount <= 0 || attributeId !in PlayerEXAttributes.ALLOCATION_ATTRIBUTE_IDS) return false
 
         if (attributeId in PlayerEXAttributes.SPELL_SCHOOL_IDS && !PlayerEXAttributes.schoolAvailable(player, attributeId)) return false
-        val maxAllocation = maxAllocation(attributeId) ?: return false
+        val maxAllocation = PlayerEXAttributes.cap(attributeId)
         val current = PlayerStateService.get(player)
         val existing = current.allocations[attributeId] ?: 0
         val target = existing.toLong() + amount.toLong()
@@ -119,13 +116,12 @@ object PlayerProgression {
         DimensionProgression.recordVisit(player)
 
         val current = PlayerStateService.get(player)
-        val levelAttribute = PlayerEXAttributes.get(PlayerEXAttributes.LEVEL_ID) ?: return false
-        val maxLevel = DimensionProgression.maximum(current, floor(levelAttribute.maxValue).toInt().coerceAtLeast(0))
+        val maxLevel = DimensionProgression.maximum(current, PlayerEXAttributes.cap(PlayerEXAttributes.LEVEL_ID))
         val targetLevel = current.level.toLong() + amount.toLong()
         if (targetLevel > maxLevel.toLong()) return false
 
         val formulas = PlayerExConfigState.formulaEngine()
-        val cost = ProgressionMath.costBetweenLevels(current.level, targetLevel.toInt()) { level ->
+        val cost = if (!chargeXp) 0 else ProgressionMath.costBetweenLevels(current.level, targetLevel.toInt()) { level ->
             formulas.levelCost(level.toDouble())
         }
         if (chargeXp && player.experienceLevel < cost) return false
@@ -151,7 +147,7 @@ object PlayerProgression {
         if (player.tickCount % 20 != 0) return
         DimensionProgression.recordVisit(player)
         val current = PlayerStateService.get(player)
-        val max = DimensionProgression.maximum(current, (PlayerEXAttributes.get(PlayerEXAttributes.LEVEL_ID)?.maxValue ?: return).toInt())
+        val max = DimensionProgression.maximum(current, PlayerEXAttributes.cap(PlayerEXAttributes.LEVEL_ID))
         val available = current.level < max && player.experienceLevel >=
             PlayerExConfigState.formulaEngine().levelCost((current.level + 1).toDouble())
         if (available == current.levelUpNotified) return
@@ -173,7 +169,7 @@ object PlayerProgression {
     fun grantSkill(player: ServerPlayer, attributeId: ResourceLocation, amount: Int): Boolean {
         if (amount <= 0 || attributeId !in PlayerEXAttributes.ALLOCATION_ATTRIBUTE_IDS + TradeSkillAttributes.IDS) return false
         if (attributeId in PlayerEXAttributes.SPELL_SCHOOL_IDS && !PlayerEXAttributes.schoolAvailable(player, attributeId)) return false
-        val maximum = maxAllocation(attributeId) ?: return false
+        val maximum = PlayerEXAttributes.cap(attributeId)
         val current = PlayerStateService.get(player)
         val target = (current.allocations[attributeId] ?: 0).toLong() + amount
         if (target > maximum) return false
@@ -200,17 +196,6 @@ object PlayerProgression {
             skillPoints = round(current.skillPoints * fraction).toInt(),
             refundablePoints = round(current.refundablePoints * fraction).toInt(),
             allocations = allocations, levelUpNotified = false), NotificationType.SPENT)
-    }
-
-    private fun maxAllocation(attributeId: ResourceLocation): Int? {
-        val attribute = BuiltInRegistries.ATTRIBUTE.get(attributeId) as? RangedAttribute ?: return null
-        val maximum = floor(attribute.maxValue)
-        return when {
-            !maximum.isFinite() -> Int.MAX_VALUE
-            maximum <= 0.0 -> 0
-            maximum >= Int.MAX_VALUE.toDouble() -> Int.MAX_VALUE
-            else -> maximum.toInt()
-        }
     }
 
     private fun commit(player: ServerPlayer, state: PlayerExState, notification: NotificationType) {

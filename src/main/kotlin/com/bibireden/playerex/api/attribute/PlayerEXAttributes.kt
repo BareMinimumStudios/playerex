@@ -3,6 +3,7 @@ package com.bibireden.playerex.api.attribute
 import com.bibireden.playerex.PlayerEX
 import com.bibireden.playerex.compat.magic.IronMagicRules
 import com.bibireden.playerex.compat.magic.MagicIntegration
+import com.bibireden.playerex.config.PlayerExConfigState
 import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.resources.ResourceLocation
 import net.minecraft.world.entity.ai.attributes.RangedAttribute
@@ -19,12 +20,33 @@ object PlayerEXAttributes {
         val min: Double,
         val max: Double
     ) {
-        fun create(): RangedAttribute = RangedAttribute(
-            "attribute.name.${PlayerEX.MOD_ID}.${id.path}",
-            base,
-            min,
-            max
-        ).setSyncable(true) as RangedAttribute
+        fun create(): RangedAttribute {
+            val key = "attribute.name.${PlayerEX.MOD_ID}.${id.path}"
+            val attribute = if (id == LEVEL_ID || id in ALLOCATION_ATTRIBUTE_IDS || id in TradeSkillAttributes.IDS)
+                ProgressionAttribute(id.path, key, max)
+            else RangedAttribute(key, base, min, max)
+            attribute.setSyncable(true)
+            return attribute
+        }
+    }
+
+    private class ProgressionAttribute(private val path: String, key: String, limit: Double) :
+        RangedAttribute(key, 0.0, 0.0, limit) {
+        // A spending limit below the native range must not suppress equipment bonuses.
+        override fun getMaxValue(): Double {
+            val inherited = super.getMaxValue()
+            return maxOf(inherited, PlayerExConfigState.current().limits.maximum(path, inherited))
+        }
+
+        override fun sanitizeValue(value: Double): Double {
+            // Keep earned points when the spending limit drops. Extend the native
+            // range only when a pack explicitly allows more than the old ceiling.
+            val sanitized = super.sanitizeValue(value)
+            val inherited = super.getMaxValue()
+            return if (value > inherited && sanitized == inherited && maxValue > inherited)
+                value.coerceAtMost(maxValue)
+            else sanitized
+        }
     }
 
     @JvmField val LEVEL_ID = id("level")
@@ -100,6 +122,11 @@ object PlayerEXAttributes {
         Definition(id("ranged_crit_damage"), 0.0, 0.0, 1.0),
         Definition(id("dropped_experience_multiplier"), 1.0, 0.0, 1024.0)
     ) + RPG_SCHOOL_IDS.keys.map { Definition(it, 0.0, 0.0, Int.MAX_VALUE.toDouble()) } + TradeSkillAttributes.IDS.map { Definition(it, 0.0, 0.0, 100.0) }
+
+    fun cap(id: ResourceLocation): Int {
+        val attribute = get(id) ?: return 0
+        return PlayerExConfigState.current().limits.maximum(id.path, attribute.maxValue).toInt().coerceAtLeast(0)
+    }
 
     /** Resolves a registered PlayerEx ranged attribute after loader registry setup. */
     @JvmStatic

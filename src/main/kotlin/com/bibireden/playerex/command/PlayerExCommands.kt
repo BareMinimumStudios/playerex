@@ -18,7 +18,6 @@ import net.minecraft.commands.arguments.ResourceLocationArgument
 import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.network.chat.Component
 import net.minecraft.server.level.ServerPlayer
-import net.minecraft.world.entity.ai.attributes.RangedAttribute
 
 private typealias Context = CommandContext<CommandSourceStack>
 
@@ -64,7 +63,7 @@ object PlayerExCommands {
     private fun maximumLevel(player: ServerPlayer): Int {
         DimensionProgression.recordVisit(player)
         return DimensionProgression.maximum(PlayerStateService.get(player),
-            PlayerEXAttributes.get(PlayerEXAttributes.LEVEL_ID)?.maxValue?.toInt() ?: 0)
+            PlayerEXAttributes.cap(PlayerEXAttributes.LEVEL_ID))
     }
     private fun level(context: Context, amount: Int): Int {
         val target = EntityArgument.getPlayer(context, "player")
@@ -82,14 +81,14 @@ object PlayerExCommands {
         val instance = target.getAttribute(BuiltInRegistries.ATTRIBUTE.wrapAsHolder(attribute)) ?: return rejected(context)
         val name = Component.translatable(attribute.descriptionId)
         if (query) return success(context, Component.translatable("playerex.command.skill_get", name, instance.value.toInt(), target.name))
-        val maximum = (attribute as? RangedAttribute)?.maxValue?.toInt() ?: return rejected(context)
-        val actual = amount.coerceIn(0, (maximum - instance.value.toInt()).coerceAtLeast(0))
+        val maximum = PlayerEXAttributes.cap(attributeId)
+        val actual = amount.coerceIn(0, (maximum - (PlayerStateService.get(target).allocations[attributeId] ?: 0)).coerceAtLeast(0))
         if (!PlayerProgression.grantSkill(target, attributeId, actual)) {
             context.source.sendFailure(Component.translatable("playerex.command.max_error", name, target.name))
             return -1
         }
         success(context, Component.translatable("playerex.command.skill_up", actual, name, target.name))
-        return success(context, updated(instance.value.toInt(), maximum))
+        return success(context, updated(PlayerStateService.get(target).allocations[attributeId] ?: 0, maximum))
     }
 
     private fun refundPoints(context: Context, amount: Int): Int {
@@ -102,11 +101,10 @@ object PlayerExCommands {
         val target = EntityArgument.getPlayer(context, "player")
         val attributeId = ResourceLocationArgument.getId(context, "id")
         val attribute = BuiltInRegistries.ATTRIBUTE.get(attributeId) ?: return rejected(context)
-        val instance = target.getAttribute(BuiltInRegistries.ATTRIBUTE.wrapAsHolder(attribute)) ?: return rejected(context)
-        val actual = IntegerArgumentType.getInteger(context, "amount").coerceIn(0, instance.value.toInt().coerceAtLeast(0))
+        val actual = IntegerArgumentType.getInteger(context, "amount").coerceIn(0, PlayerStateService.get(target).allocations[attributeId] ?: 0)
         if (!PlayerProgression.refundAdmin(target, attributeId, actual)) return rejected(context)
         success(context, Component.translatable("playerex.command.refunded", actual, Component.translatable(attribute.descriptionId), target.name))
-        return success(context, updated(instance.value.toInt(), (attribute as? RangedAttribute)?.maxValue?.toInt() ?: 0))
+        return success(context, updated(PlayerStateService.get(target).allocations[attributeId] ?: 0, PlayerEXAttributes.cap(attributeId)))
     }
 
     private fun reset(context: Context, retain: Int, all: Boolean): Int {

@@ -20,7 +20,6 @@ internal object AttributePresentation {
         val attribute = Class.forName("net.bms.data_attributes.api.attribute.IAttribute")
         val children = attribute.getMethod("data_attributes\$children")
         val formula = attribute.getMethod("data_attributes\$formula")
-        val max = attribute.getMethod("data_attributes\$max")
         private val function = Class.forName("net.bms.data_attributes.config.functions.AttributeFunction")
         val enabled = function.getMethod("getEnabled")
         val behavior = function.getMethod("getBehavior")
@@ -49,10 +48,6 @@ internal object AttributePresentation {
 
     fun value(entity: LivingEntity, id: ResourceLocation): Double? = BuiltInRegistries.ATTRIBUTE.get(id)?.let {
         entity.getAttribute(BuiltInRegistries.ATTRIBUTE.wrapAsHolder(it))?.value
-    }
-
-    fun maximum(id: ResourceLocation): Double? = BuiltInRegistries.ATTRIBUTE.get(id)?.let {
-        runCatching { api?.max?.invoke(it) as? Double }.getOrNull()
     }
 
     fun formatted(entity: LivingEntity, id: ResourceLocation, current: Double? = value(entity, id)): String {

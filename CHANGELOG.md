@@ -5,12 +5,20 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [5.2.0] - 2026-12-05
+
+### Added
+
+- Set player level, primary attribute and spell school limits in PlayerEx. Individual limits take precedence over group settings.
+- See your current level cap and point limits on the character sheet. Hover the controls to check missing XP, points or room for a smaller purchase.
+
 ### Changed
 
 - Update bundled Remnant to 3.0.1 and require Data Attributes 3.1.1 on Fabric and NeoForge.
 
 ### Fixed
 
+- Skill grants and refunds count allocated points independently of equipment bonuses.
 - Preserve the original tab edges, stone corners, and level badge ornament when resizing the character screen.
 
 ## [5.1.1] - 2026-11-27
@@ -102,7 +110,8 @@ The first Minecraft 1.21.1 release, available for Fabric and NeoForge. This brin
 
 - The private local Remnant Maven repository, development logs, temporary probes and obsolete milestone notes from the release source package.
 
-[Unreleased]: https://github.com/BareMinimumStudios/playerex/compare/v5.1.1...1.21.1
+[Unreleased]: https://github.com/BareMinimumStudios/playerex/compare/v5.2.0...1.21.1
+[5.2.0]: https://github.com/BareMinimumStudios/playerex/compare/v5.1.1...v5.2.0
 [5.1.1]: https://github.com/BareMinimumStudios/playerex/compare/v5.1.0...v5.1.1
 [5.1.0]: https://github.com/BareMinimumStudios/playerex/compare/v5.0.1...v5.1.0
 [5.0.1]: https://github.com/BareMinimumStudios/playerex/compare/v5.0.0...v5.0.1
