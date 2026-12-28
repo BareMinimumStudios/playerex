@@ -75,11 +75,26 @@ internal object AttributePresentation {
         }
     }
 
+    // Keep the full precision in hover details and in Data Attributes formulas.
+    fun compactValue(entity: LivingEntity, id: ResourceLocation, current: Double?): String {
+        val value = displayed(entity, id, current)
+        val match = statNumber.matchEntire(value) ?: return value
+        val amount = match.groupValues[1].toDoubleOrNull() ?: return value
+        return shortNumber(amount) + match.groupValues[2]
+    }
+
+    private val statNumber = Regex("""(-?[0-9]+(?:[.][0-9]+)?)(%|/s| hp/s| blocks)?""")
+
+    fun shortNumber(value: Double): String {
+        val rounded = String.format(Locale.ROOT, "%.2f", value).trimEnd('0').trimEnd('.')
+        return if (value != 0.0 && (rounded == "0" || rounded == "-0")) number(value) else rounded
+    }
+
     fun tooltip(entity: LivingEntity, id: ResourceLocation): List<Component> {
         val lines = mutableListOf<Component>(Component.translatable("playerex.screen.attribute_value", displayName(id), displayed(entity, id)))
         lines += Component.translatable("playerex.screen.attribute_effects").withStyle(ChatFormatting.GRAY)
         if (Minecraft.getInstance().options.advancedItemTooltips)
-            lines += Component.literal(id.toString()).withStyle(ChatFormatting.DARK_GRAY)
+            lines += Component.literal(id.toString()).withColor(0xAAA498)
         if (id.toString() == "minecraft:generic.movement_speed")
             lines += Component.translatable("playerex.screen.movement_hint").withStyle(ChatFormatting.GRAY)
         val attribute = BuiltInRegistries.ATTRIBUTE.get(id) ?: return lines
@@ -91,14 +106,14 @@ internal object AttributePresentation {
                 if (child !is Attribute || function == null || access.enabled.invoke(function) != true) continue
                 val childId = BuiltInRegistries.ATTRIBUTE.getKey(child) ?: continue
                 if (!headingAdded) {
-                    lines += Component.translatable("playerex.screen.modified_attributes").withStyle(ChatFormatting.GREEN)
+                    lines += Component.translatable("playerex.screen.modified_attributes").withColor(0xF3D18A)
                     headingAdded = true
                 }
                 val coefficient = access.value.invoke(function) as Double
                 val operation = if (access.behavior.invoke(function).toString() == "Multiply") "multiply" else "add"
                 val stacking = access.formula.invoke(child).toString().lowercase(Locale.ROOT)
                 lines += Component.translatable("playerex.screen.relationship_$operation", name(childId),
-                    number(coefficient), stacking, formatted(entity, childId)).withStyle(ChatFormatting.AQUA)
+                    number(coefficient), stacking, formatted(entity, childId)).withColor(0xBDDADC)
             }
         }.onFailure { if (lines.size <= 3) lines += Component.translatable("playerex.screen.relationship_unavailable") }
         return lines

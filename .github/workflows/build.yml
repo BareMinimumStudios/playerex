@@ -1,52 +1,61 @@
-name: build
-
+name: Build and verify
 on:
-  pull_request:
   push:
-    branches:
-      - main
-      - "1.21.1"
-      - "1.21.1/**"
+    branches: ['**']
+  pull_request:
   workflow_dispatch:
+    inputs:
+      minecraft:
+        description: Minecraft version to build
+        type: choice
+        options: ['1.20.1', '1.21.1', '26.3', all]
+        default: all
+        required: true
+  workflow_call:
+    inputs:
+      minecraft:
+        type: string
+        required: true
+    outputs:
+      version:
+        value: ${{ jobs.build.outputs.version }}
 
 permissions:
   contents: read
 
-concurrency:
-  group: build-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
   build:
-    name: Java 21 / Minecraft 1.21.1
+    strategy:
+      fail-fast: false
+      matrix:
+        minecraft: ${{ fromJSON(inputs.minecraft && inputs.minecraft != 'all' && format('["{0}"]', inputs.minecraft) || '["1.20.1","1.21.1","26.3"]') }}
     runs-on: ubuntu-latest
-
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Set up Java 21
-        uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6 # v6.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6
         with:
           distribution: temurin
-          java-version: 21
-          cache: gradle
-
-      - name: Make Gradle wrapper executable
-        run: chmod +x ./gradlew
-
-      - name: Validate changelog
-        run: python3 scripts/release.py
-
-      - name: Build
-        run: ./gradlew clean build --stacktrace
-
-      - name: Upload build artifacts
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+          java-version: '17'
+        if: matrix.minecraft == '1.20.1'
+      - uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6
         with:
-          name: playerex-1.21.1-build
-          path: |
-            build/libs/PlayerEx-*-fabric-1.21.1.jar
-            build/libs/PlayerEx-*-neoforge-1.21.1.jar
+          distribution: temurin
+          java-version: ${{ matrix.minecraft == '26.3' && '25' || '21' }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c
+      - name: Build, test and stage both loaders
+        id: version
+        env:
+          MC: ${{ matrix.minecraft }}
+        run: |
+          chmod +x gradlew scripts/build.sh
+          scripts/build.sh "-PminecraftTarget=$MC"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: playerex-${{ matrix.minecraft }}
+          path: build/release/${{ matrix.minecraft }}/
           if-no-files-found: error
-          retention-days: 14

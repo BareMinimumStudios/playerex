@@ -1,0 +1,11 @@
+{
+  "required": true, "minVersion": "0.8",
+  "package": "com.bibireden.playerex.mixin",
+  "compatibilityLevel": "JAVA_17",
+  "mixins": [
+    "NeoForgePlayerCombatMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

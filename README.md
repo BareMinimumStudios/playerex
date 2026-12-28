@@ -1,72 +1,89 @@
-<p align="center" style="text-align: center;">
-  <img src="docs/branding/playerex-banner.png" alt="PlayerEx banner" width="1080">
+<p align="center">
+<img src="docs/branding/playerex-banner.webp" alt="PlayerEx" width="100%">
 </p>
 
-<p align="center" style="text-align: center;">
-<a href="https://modrinth.com/mod/playerex-dc"><img src="https://img.shields.io/badge/Modrinth-344032?logo=modrinth&amp;logoColor=E5CD80&amp;style=for-the-badge" alt="Modrinth" height="28"></a>
-<a href="https://www.curseforge.com/minecraft/mc-mods/playerex-dc"><img src="https://img.shields.io/badge/CurseForge-49362A?logo=curseforge&amp;logoColor=F2D36B&amp;style=for-the-badge" alt="CurseForge" height="28"></a>
-<a href="https://github.com/BareMinimumStudios/playerex"><img src="https://img.shields.io/badge/Source-292A27?logo=github&amp;logoColor=F2D36B&amp;style=for-the-badge" alt="GitHub source" height="28"></a>
-<a href="https://github.com/BareMinimumStudios/playerex/issues"><img src="https://img.shields.io/github/issues-raw/BareMinimumStudios/playerex?style=for-the-badge&amp;labelColor=292A27&amp;color=66532B" alt="Report an issue" height="28"></a>
-<a href="https://github.com/BareMinimumStudios/playerex/forks"><img src="https://img.shields.io/github/forks/BareMinimumStudios/playerex?style=for-the-badge&amp;labelColor=292A27&amp;color=66532B" alt="Forks" height="28"></a>
-<a href="https://github.com/BareMinimumStudios/playerex/stargazers"><img src="https://img.shields.io/github/stars/BareMinimumStudios/playerex?style=for-the-badge&amp;labelColor=292A27&amp;color=66532B" alt="Stars" height="28"></a>
+<p align="center">
+<a href="https://modrinth.com/mod/playerex-dc"><img src="docs/branding/modrinth.webp" width="126" alt="Modrinth" height="30"></a>
+<a href="https://www.curseforge.com/minecraft/mc-mods/playerex-dc"><img src="docs/branding/curseforge.webp" width="145" alt="CurseForge" height="30"></a>
+<a href="docs/COMPATIBILITY.md"><img src="docs/branding/guide.webp" width="97" alt="Guide" height="30"></a>
+<a href="https://github.com/BareMinimumStudios/playerex"><img src="docs/branding/source.webp" width="108" alt="Source" height="30"></a>
+<a href="https://discord.com/invite/pcRw79hwey"><img src="docs/branding/community.webp" width="144" alt="Community" height="30"></a>
 </p>
 
-<p align="center" style="text-align: center;">
-  <strong>Minecraft 1.21.1 · Fabric + NeoForge · Java 21 · Client &amp; Server</strong><br>
-  <a href="https://github.com/BareMinimumStudios/playerex">Source code</a> · <a href="https://discord.gg/pcRw79hwey">Discord community</a>
+<p align="center"><strong>1.20.1 · 1.21.1 · 26.3 · Client &amp; Server</strong></p>
+
+Back from the mines with a few levels to spare? Press **P** or click the **gold pencil** in your inventory. The **+** beside the XP bar spends some of your Minecraft levels on a PlayerEx level. You can save the skill points until you know what you want!
+
+<p align="center">
+<a href="docs/images/playerex-attributes.webp"><img src="docs/images/playerex-attributes.webp" width="624" decoding="async" alt="Rowan levels up from 32 to 33, spends two skill points on Strength and checks the bonuses."></a>
 </p>
 
-# PlayerEx
+## Where should I put my points?
 
-Earn a level, spend a point, and see what changes the next time you get into a fight. **PlayerEx** adds RPG progression to Minecraft 1.21.1 on Fabric and NeoForge. Press **P** or click the gold button in your inventory to get started!
+If you keep losing fights by half a heart, try **Constitution** for more health. Want your sword to hit harder? Put a point into **Strength** and check your attack damage under **Combat**.
 
-## Build your character
+Hover over an attribute to see what it changes. Use the right arrow to spend a point or the left arrow to get it back with a **refund point**.
 
-Spend vanilla XP levels on PlayerEx levels, then put your skill points into Constitution, Strength, Dexterity, Intelligence, Luckiness, or Focus. Check **Attributes** to spend points and **Combat Stats** to see what your build actually does. If you change your mind, spend refund points to move your investments around.
+<p align="center">
+<a href="docs/images/playerex-inventory-button.webp"><img src="docs/images/playerex-inventory-button.webp" width="336" loading="lazy" decoding="async" alt="The gold pencil opens PlayerEx from the right edge of your inventory."></a>
+<a href="docs/images/playerex-combat-stats.webp"><img src="docs/images/playerex-combat-stats.webp" width="292" loading="lazy" decoding="async" alt="Rowan’s Combat tab shows attack damage, critical hits, armor and more."></a>
+</p>
 
-Your gear grows with you, too. Level weapons and armor, hunt for relics, and use an anvil to infuse relic bonuses into matching armor. WizardEx and RelicEx features are built in, so you can leave the old standalone addons out of your pack.
+Your weapons and armor can level up too. Found a relic with a bonus you like? Take it to an anvil and infuse it into a matching piece of armor.
 
-## Pick your magic
+## Playing a mage?
 
-- **RPG Spell Schools** appears with Spell Power. More RPG Library adds more schools. On Fabric, Spell Engine and Mana Attributes let eligible spells use mana when you run short of runes.
-- **Iron’s Spell Schools** appears with Iron’s Spells ’n Spellbooks on NeoForge. Put points into its nine schools and see the bonuses on a separate tab.
-- Set the maximum level and point limits right in **PlayerEx > Player progression**. Your character sheet shows how far you can go.
-- Pack makers can enable spell-level requirements for Iron’s or let players unlock higher level caps by visiting new dimensions. Both options start off disabled.
+On **1.21.1**, with **Spell Power Attributes**, you can spend points on schools like Fire and Frost. **More RPG Library** adds Water, Earth, Air and Nature. On Fabric, **Spell Engine** and **Mana Attributes** let you spend mana when you run out of runes for certain spells.
 
-## The screens
+On 1.21.1 NeoForge, **Iron’s Spells ’n Spellbooks** adds nine schools of its own. If you use both magic systems, you’ll see two tabs that share one pool of skill points.
 
-### Attributes
+<p align="center">
+<a href="docs/images/playerex-spell-schools.webp"><img src="docs/images/playerex-spell-schools.webp" width="336" loading="lazy" decoding="async" alt="RPG Magic with seven points in Fire and its effect on Fire Power."></a>
+<a href="docs/images/playerex-irons-spell-schools.webp"><img src="docs/images/playerex-irons-spell-schools.webp" width="336" loading="lazy" decoding="async" alt="Iron’s nine spell schools, with five points in Ice raising Ice Power to 105%."></a>
+</p>
 
-[![Attributes tab with skill points, vitality and resistances](docs/images/playerex-attributes.png)](docs/images/playerex-attributes.png)
+## Want to go past level 100?
 
-### Combat Stats and inventory access
+Open **PlayerEx** in your mod settings, change **Maximum player level** to **150**, then click **Done**. You can also set how many points you earn per level and how many you can spend on each attribute or spell school. On a server, the host sets these rules.
 
-[![Combat Stats tab with melee, ranged and defense stats](docs/images/playerex-combat-stats.png)](docs/images/playerex-combat-stats.png)
+<p align="center">
+<a href="docs/images/playerex-settings.webp"><img src="docs/images/playerex-settings.webp" width="520" loading="lazy" decoding="async" alt="PlayerEx settings showing the maximum player level changing from 100 to 150, attribute and school limits, and points per level."></a>
+</p>
 
-[![Gold PlayerEx button on the right edge of the inventory](docs/images/playerex-inventory-button.png)](docs/images/playerex-inventory-button.png)
+For a slower start, turn on **Enable dimension level caps**. With the default rules, you can reach level 10 in the Overworld. Visit the Nether to unlock level 20 and the End to unlock the full cap. You keep those unlocks when you head home.
 
-### Optional magic tabs
+## What do I need?
 
-[![Optional RPG Spell Schools tab](docs/images/playerex-spell-schools.png)](docs/images/playerex-spell-schools.png)
+Match your Minecraft version and loader on both the client and server. Install **Fzzy Config** and **Data Attributes**. Remnant comes bundled!
 
-[![Optional Iron’s Spell Schools tab on NeoForge](docs/images/playerex-irons-spell-schools.png)](docs/images/playerex-irons-spell-schools.png)
+| Minecraft | Loaders | Java | Data Attributes |
+| --- | --- | --- | --- |
+| 1.20.1 | Fabric or Forge | 17 | 3.2.0+ |
+| 1.21.1 | Fabric or NeoForge | 21 | 3.1.1+ |
+| 26.3 | Fabric or NeoForge | 25 | 3.2.0+ |
 
-## Get started
+Fabric also needs **Fabric API** and **Fabric Language Kotlin**. Forge and NeoForge need **Kotlin for Forge**. On 1.21.1, add Trinkets on Fabric or Curios on NeoForge to wear rings and amulets.
 
-Install PlayerEx for **Minecraft 1.21.1** with **Java 21**, **Data Attributes 3.1.1 or newer**, and **Fzzy Config**. Fabric also needs Fabric API and Fabric Language Kotlin. NeoForge needs KotlinForForge. Remnant comes bundled.
+**WizardEx and RelicEx are built in.** The standalone add-ons are deprecated, so leave them out of your pack.
 
-Use the same PlayerEx version on the server and clients. For relic rings and amulets, add **Trinkets** on Fabric or **Curios** on NeoForge.
+## Links and support
 
-[Compatibility guide](https://github.com/BareMinimumStudios/playerex/blob/1.21.1/docs/COMPATIBILITY.md) · [Changelog](https://github.com/BareMinimumStudios/playerex/blob/1.21.1/CHANGELOG.md) · [Discord](https://discord.gg/pcRw79hwey)
+<p align="center">
+<a href="https://github.com/BareMinimumStudios/playerex/issues"><img src="https://img.shields.io/github/issues-raw/BareMinimumStudios/playerex?style=for-the-badge&amp;labelColor=242521&amp;color=62412E" alt="Open issues" height="28"></a>
+<a href="https://github.com/BareMinimumStudios/playerex/forks"><img src="https://img.shields.io/github/forks/BareMinimumStudios/playerex?style=for-the-badge&amp;labelColor=242521&amp;color=62412E" alt="Forks" height="28"></a>
+<a href="https://github.com/BareMinimumStudios/playerex/stargazers"><img src="https://img.shields.io/github/stars/BareMinimumStudios/playerex?style=for-the-badge&amp;labelColor=242521&amp;color=62412E" alt="Stars" height="28"></a>
+</p>
 
-## For pack makers and contributors
+[Settings and compatibility](docs/COMPATIBILITY.md) · [Changelog](CHANGELOG.md) · [License](LICENSE)
 
-[Commands](docs/COMMANDS.md) · [Save compatibility](docs/SAVE_COMPATIBILITY.md) · [Build and release guide](docs/RELEASING.md) · [License](LICENSE) · [Copy-ready marketplace description](docs/MODRINTH_CURSEFORGE.md)
+[Commands](docs/COMMANDS.md) · [Save compatibility](docs/SAVE_COMPATIBILITY.md) · [Build and release guide](docs/RELEASING.md) · [Copy the mod page](docs/MODRINTH_CURSEFORGE.md)
 
-PlayerEx builds on CleverNucleus’s PlayerEx and the work of the PlayerEx, WizardEx, and RelicEx contributors.
+Based on CleverNucleus’s PlayerEx, with contributions from the PlayerEx, WizardEx and RelicEx communities.
 
 ## Sponsor
 
-[![Sponsor Banner](https://www.bisecthosting.com/partners/custom-banners/db76a74a-a111-4660-98b7-5a75c15a5951.png)](https://bisecthosting.com/bareminimum)
+<p align="center">
+<a href="https://bisecthosting.com/bareminimum"><img src="https://www.bisecthosting.com/partners/custom-banners/db76a74a-a111-4660-98b7-5a75c15a5951.png" alt="BisectHosting sponsor banner" width="100%"></a>
+</p>
 
-Use code **`bareminimum`** to get **25% off your first month**!
+<p align="center">Use code <strong><code>bareminimum</code></strong> to get <strong>25% off your first month</strong>!</p>

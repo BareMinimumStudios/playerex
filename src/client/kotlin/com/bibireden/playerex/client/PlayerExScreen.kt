@@ -12,13 +12,13 @@ import com.bibireden.playerex.state.ClientPlayerExState
 import com.bibireden.playerex.state.PlayerExState
 import java.util.Locale
 import kotlin.math.min
-import net.minecraft.ChatFormatting
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.gui.components.Button
 import net.minecraft.client.gui.components.Tooltip
 import net.minecraft.client.gui.screens.Screen
 import net.minecraft.client.gui.screens.inventory.InventoryScreen
+import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipPositioner
 import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.network.chat.Component
 import net.minecraft.resources.ResourceLocation
@@ -28,7 +28,7 @@ class PlayerExScreen : Screen(tr("title")) {
     private enum class Page(val key: String, val icon: String) {
         COMBAT("combat", "icon_swords"), ATTRIBUTES("attributes", "icon_helix"), SPELLS("rpg_spells", "icon_bandage"), IRON("irons_spells", "icon_eye")
     }
-    private enum class Control { TEXT, CLOSE, LEVEL, INVENTORY }
+    private enum class Control { TAB, SPEND, REFUND, MULTIPLIER, CLOSE, LEVEL, INVENTORY }
     private var displayedCost = 0
     private var costLevel = -1
     private var costAmount = -1
@@ -41,8 +41,26 @@ class PlayerExScreen : Screen(tr("title")) {
     private var mana: ManaPresentation.Value? = null
     private val magicPage: Boolean get() = page == Page.SPELLS || page == Page.IRON
     private var activePages = emptyList<Page>()
-    private val panelHeight: Int get() = if (page == Page.IRON) 328 else if (page == Page.SPELLS) (if (ManaPresentation.available) 352 else 328) else 288
-    private val allocationRowSpacing: Int get() = if (page == Page.IRON) 18 else if (magicPage) 16 else 22
+    private val schoolCount get() = allocationTargets.size.coerceAtLeast(1)
+    private val panelHeight: Int get() = when (page) {
+        Page.IRON -> 328
+        Page.SPELLS -> 288 + (schoolCount - 7).coerceAtLeast(0) * 13 + if (ManaPresentation.available) 26 else 0
+        else -> 288
+    }
+    private val summaryY: Int get() = when (page) {
+        Page.IRON -> panelHeight - 102
+        else -> panelHeight - 86 - if (ManaPresentation.available) 26 else 0
+    }
+
+    // The label, its arrows and the matching power stat share one baseline.
+    private fun allocationY(index: Int): Int {
+        if (!magicPage) return 76 + index * 22
+        val intervals = (schoolCount - 1).coerceAtLeast(1)
+        // Leave the last bar clear of the centered summary heading.
+        val lastRow = summaryY - if (schoolCount <= 6) 25 else 21
+        return 74 + index * min(lastRow - 74, intervals * 24) / intervals
+    }
+
     private fun availableSchools(target: Page = page) = minecraft?.player?.let { player ->
         val schools = if (target == Page.IRON) PlayerEXAttributes.IRON_SCHOOL_IDS else PlayerEXAttributes.RPG_SCHOOL_IDS
         schools.keys.filter { PlayerEXAttributes.schoolAvailable(player, it) }
@@ -54,11 +72,15 @@ class PlayerExScreen : Screen(tr("title")) {
     private val refunds = mutableListOf<Button>()
     private lateinit var levelButton: Button
     private var page = Page.ATTRIBUTES
+    private var pageTitle: Component = Component.empty()
+    private var playerName: Component = Component.empty()
     private var originX = 0
     private var originY = 0
     private var scale = 1f
     private var ticks = 0
     private var nextRequestTick = 0
+    private var flashedAllocation: ResourceLocation? = null
+    private var flashEnd = 0
     private var allocationAmount = 1
     private var levelAmount = 1
     private val ids = mutableMapOf<String, ResourceLocation>()
@@ -66,49 +88,69 @@ class PlayerExScreen : Screen(tr("title")) {
     private var tooltipId: ResourceLocation? = null
     private var tooltipTick = -1
     private var attributeTooltip = emptyList<FormattedCharSequence>()
+    private var tipLines = emptyList<FormattedCharSequence>()
+    private var tipPositioner: ClientTooltipPositioner? = null
 
     override fun init() {
         activePages = availablePages()
         if (page !in activePages) page = Page.ATTRIBUTES
-        scale = min(1f, min((width - 12) / (PANEL_WIDTH + 20f), (height - 12) / (panelHeight + 20f))).coerceAtLeast(0.25f)
+        pageTitle = tr(page.key)
+        playerName = Component.literal(minecraft?.player?.gameProfile?.name.orEmpty())
+        allocationTargets = if (magicPage) availableSchools() else primary
+        // Fit whole physical pixels per glyph pixel, even when the GUI scale is too large.
+        val window = minecraft!!.window
+        val guiScale = window.guiScale.toFloat()
+        // Reserve the outer margin in physical pixels so it does not grow with GUI scale.
+        val fit = min((window.width - 10f) / (PANEL_WIDTH + 20), (window.height - 8f) / (panelHeight + TAB_HEIGHT))
+        val pixels = min(guiScale, fit).toInt()
+        scale = if (pixels > 0) pixels / guiScale else (fit / guiScale).coerceAtLeast(0.25f)
         originX = ((width - PANEL_WIDTH * scale) / 2).toInt()
-        originY = ((height - (panelHeight - 20) * scale) / 2).toInt()
+        originY = ((height - (panelHeight - TAB_HEIGHT) * scale) / 2).toInt()
         lastState = null
         spend.clear()
         refunds.clear()
         tooltipId = null
         shownValues.clear()
         val tabGap = 4
-        val tabWidth = (PANEL_WIDTH - 36 - tabGap * (activePages.size - 1)) / activePages.size
+        // Reserve more space for Attributes when both magic systems are present.
+        val widths = activePages.map { tab ->
+            if (activePages.size < 4) 102 else when (tab) {
+                Page.ATTRIBUTES -> 88
+                Page.COMBAT -> 76
+                else -> 70
+            }
+        }
+        var tabX = (PANEL_WIDTH - widths.sum() - tabGap * (activePages.size - 1)) / 2
         activePages.forEachIndexed { i, tab ->
-            button(18 + i * (tabWidth + tabGap), -18, tabWidth, 19, tr(tab.key), tab.icon, "top_tab") {
+            val label = if (activePages.size == 4 && tab == Page.SPELLS) tr("tab_rpg") else tr("tab_${tab.key}")
+            button(tabX, -TAB_HEIGHT, widths[i], TAB_HEIGHT, label, control = Control.TAB, tab = tab) {
                 page = tab; tooltipId = null; rebuildWidgets()
             }.tooltip = Tooltip.create(tr(tab.key))
+            tabX += widths[i] + tabGap
         }
         button(PANEL_WIDTH - 20, 5, 14, 16, tr("close"), control = Control.CLOSE) { onClose() }
             .tooltip = Tooltip.create(tr("close_hint"))
         button(PANEL_WIDTH + 1, 63, 12, 21, tr("inventory"), control = Control.INVENTORY) {
             minecraft?.player?.let { minecraft?.setScreen(InventoryScreen(it)) }
         }.tooltip = Tooltip.create(tr("inventory"))
-        allocationTargets = if (magicPage) availableSchools() else primary
         if (page != Page.COMBAT) {
-            button(139, 49, 25, 13, Component.literal("×$allocationAmount")) {
+            button(LEFT_END - 25, 49, 25, 16, Component.literal("×$allocationAmount"), control = Control.MULTIPLIER) {
                 allocationAmount = nextAmount(allocationAmount); rebuildWidgets()
             }.tooltip = Tooltip.create(tr("amount_hint"))
             allocationTargets.forEachIndexed { i, id ->
-            val y = 80 + i * allocationRowSpacing
-            refunds += button(139, y - 2, 12, 13, Component.literal("−")) {
-                request { PlayerExClientRequests.refund(id, allocationAmount) }
-            }.also { it.tooltip = Tooltip.create(tr("refund_hint")) }
-            spend += button(152, y - 2, 12, 13, Component.literal("+")) {
-                request { PlayerExClientRequests.skill(id, allocationAmount) }
-            }.also { it.tooltip = Tooltip.create(tr("spend_hint")) }
+                val y = allocationY(i)
+                refunds += button(REFUND_X, y - 3, ARROW_SIZE, ARROW_SIZE, tr("refund_hint"), control = Control.REFUND) {
+                    request { PlayerExClientRequests.refund(id, allocationAmount) }
+                }
+                spend += button(SPEND_X, y - 3, ARROW_SIZE, ARROW_SIZE, tr("spend_hint"), control = Control.SPEND) {
+                    request { PlayerExClientRequests.skill(id, allocationAmount) }
+                }
             }
         }
-        button(272, panelHeight - 40, 25, 11, Component.literal("×$levelAmount")) {
+        button(PANEL_WIDTH - 68, panelHeight - 38, 25, 16, Component.literal("×$levelAmount"), control = Control.MULTIPLIER) {
             levelAmount = nextAmount(levelAmount); rebuildWidgets()
         }.tooltip = Tooltip.create(tr("level_amount_hint"))
-        levelButton = button(302, panelHeight - 27, 7, 13, tr("level_hint"), control = Control.LEVEL) {
+        levelButton = button(PANEL_WIDTH - 35, panelHeight - 24, 16, 20, tr("level_hint"), control = Control.LEVEL) {
             request { PlayerExClientRequests.level(levelAmount) }
         }.also { it.tooltip = Tooltip.create(tr("level_hint")) }
         updateButtons()
@@ -116,43 +158,32 @@ class PlayerExScreen : Screen(tr("title")) {
 
     /** Keep native input/focus/narration; draw asset-backed controls instead of vanilla rectangles. */
     private inner class ArtButton(private val lx: Int, private val ly: Int, private val lw: Int, private val lh: Int,
-        label: Component, private val icon: String?, private val background: String?, private val control: Control, action: () -> Unit) :
+        label: Component, private val tab: Page?, private val control: Control, action: () -> Unit) :
         Button(originX + (lx * scale).toInt(), originY + (ly * scale).toInt(),
             (lw * scale).toInt().coerceAtLeast(1), (lh * scale).toInt().coerceAtLeast(1),
             label, OnPress { action() }, DEFAULT_NARRATION) {
         override fun renderWidget(g: GuiGraphics, mouseX: Int, mouseY: Int, partialTick: Float) {
             g.pose().pushPose(); g.pose().translate(originX + lx * scale, originY + ly * scale, 0f); g.pose().scale(scale, scale, 1f)
-            if (background != null) {
-                if (background == "top_tab") {
-                    assetSlice(g, background, 0, 0, 10, lh, 0, 0, 10, 19, 36, 19)
-                    assetSlice(g, background, 10, 0, lw - 20, lh, 18, 0, 1, 19, 36, 19)
-                    assetSlice(g, background, lw - 10, 0, 10, lh, 26, 0, 10, 19, 36, 19)
-                } else texture(g, background, 0, 0, lw, lh, 19, 55)
-            }
-            val selected = background == "top_tab" && message.string == tr(page.key).string
-            val color = if (control == Control.CLOSE) { if (isHoveredOrFocused) 0xFF7169 else 0xDC4942 }
-                else if (control == Control.LEVEL) { if (!active) 0xBDA15E else if (isHoveredOrFocused) 0xFFE577 else 0xF2D36B }
-                else if (!active) MUTED else if (isHoveredOrFocused || selected) GOLD else WHITE
-            if (control == Control.TEXT && background == null && icon == null && lw == 25) {
-                val border = 0x807B806E.toInt()
-                g.fill(0, 0, lw, 1, border); g.fill(0, lh - 1, lw, lh, border)
-                g.fill(0, 0, 1, lh, border); g.fill(lw - 1, 0, lw, lh, border)
-            }
-            if (control == Control.LEVEL && active && isHoveredOrFocused) {
-                // Follow the curved end cap instead of highlighting its rectangular hitbox.
-                g.fill(1, 2, lw - 1, lh - 2, 0x506F582B)
-            } else if (background == "top_tab") {
-                if (selected || isHoveredOrFocused) {
-                    g.fill(10, lh - 3, lw - 10, lh - 2, opaque(if (selected) GOLD else MUTED))
-                }
-            } else if (control != Control.INVENTORY && active && isHoveredOrFocused) {
-                g.fill(1, 1, lw - 1, lh - 2, 0x305F512D)
-                g.fill(1, 1, lw - 1, 2, opaque(GOLD))
-                g.fill(1, 1, 2, lh - 2, opaque(GOLD))
-                g.fill(lw - 2, 1, lw - 1, lh - 2, opaque(GOLD))
-                g.fill(1, lh - 3, lw - 1, lh - 2, opaque(GOLD))
+            val selected = tab == page
+            val arrow = control == Control.SPEND || control == Control.REFUND
+            val color = when {
+                control == Control.CLOSE -> if (isHoveredOrFocused) 0xFF9182 else 0xDE6750
+                !active && arrow -> 0x79796F
+                !active -> MUTED
+                isHoveredOrFocused -> 0xFFF8DD
+                control == Control.LEVEL -> 0xFFDB73
+                arrow -> GOLD
+                selected -> IVORY
+                else -> WHITE
             }
             when (control) {
+                Control.SPEND, Control.REFUND -> {
+                    val direction = if (control == Control.SPEND) 1 else -1
+                    for (i in 0..3) {
+                        val x = lw / 2 + (i - 1) * direction
+                        g.fill(x, lh / 2 - 3 + i, x + 1, lh / 2 + 4 - i, opaque(color))
+                    }
+                }
                 Control.CLOSE -> {
                     for (i in -3..3) {
                         g.fill(lw / 2 + i, lh / 2 + i, lw / 2 + i + 1, lh / 2 + i + 1, opaque(color))
@@ -160,18 +191,33 @@ class PlayerExScreen : Screen(tr("title")) {
                     }
                 }
                 Control.LEVEL -> {
-                    g.fill(lw / 2 - 2, lh / 2, lw / 2 + 3, lh / 2 + 1, opaque(color))
-                    g.fill(lw / 2, lh / 2 - 2, lw / 2 + 1, lh / 2 + 3, opaque(color))
+                    // Center the vanilla glyph and its one-pixel shadow inside the stone inset.
+                    g.drawString(font, "+", (lw - font.width("+")) / 2, (lh - 6) / 2, color, true)
                 }
                 Control.INVENTORY -> InventoryLinkButton.drawIcon(g, lw, lh)
-                Control.TEXT -> if (icon != null) texture(g, icon, (lw - 13) / 2, (lh - 13) / 2, 13, 13, 13, 13)
-                    else centered(g, message, lw / 2, (lh - 7) / 2, color)
+                Control.MULTIPLIER -> {
+                    centered(g, message, lw / 2, 1, if (isHoveredOrFocused) GOLD else WHITE)
+                    assetSlice(g, "small_divider", 1, lh - 6, 4, 6, 0, 0, 4, 6, 79, 6)
+                    assetSlice(g, "small_divider", 5, lh - 6, lw - 10, 6, 40, 0, 1, 6, 79, 6)
+                    assetSlice(g, "small_divider", lw - 5, lh - 6, 4, 6, 75, 0, 4, 6, 79, 6)
+                }
+                Control.TAB -> if (tab != null) {
+                    drawTab(g, lw)
+                    if (selected) {
+                        g.fillGradient(9, 5, lw - 9, lh - 2, 0x04FFB541, 0x3FFFB541)
+                        g.fill(11, lh - 2, lw - 11, lh - 1, opaque(GOLD))
+                    }
+                    val caption = fitLabel(message, lw - 30)
+                    val start = (lw - 16 - font.width(caption)) / 2
+                    texture(g, tab.icon, start, 6, 13, 13, 13, 13)
+                    g.drawString(font, caption, start + 16, 9, color, true)
+                }
             }
             g.pose().popPose()
         }
     }
-    private fun button(x: Int, y: Int, w: Int, h: Int, label: Component, icon: String? = null,
-        background: String? = null, control: Control = Control.TEXT, action: () -> Unit): Button = addRenderableWidget(ArtButton(x, y, w, h, label, icon, background, control, action))
+    private fun button(x: Int, y: Int, w: Int, h: Int, label: Component,
+        control: Control, tab: Page? = null, action: () -> Unit): Button = addRenderableWidget(ArtButton(x, y, w, h, label, tab, control, action))
     private fun request(action: () -> Unit) {
         if (ticks < nextRequestTick) return
         action(); nextRequestTick = ticks + 5; updateButtons()
@@ -196,6 +242,19 @@ class PlayerExScreen : Screen(tr("title")) {
         val xp = minecraft?.player?.experienceLevel ?: 0
         // Refresh periodically for datapack changes that do not replace the player state.
         if (lastState === state && lastConfig === config && lastXp == xp && lastReady == ready && ticks % 20 != 0) return
+        // A rejected request never changes the synced allocation, so it never flashes.
+        val previous = lastState
+        if (previous != null && previous !== state) {
+            val increased = allocationTargets.firstOrNull { id ->
+                (state.allocations[id] ?: 0) > (previous.allocations[id] ?: 0)
+            }
+            if (increased != null) {
+                flashedAllocation = increased
+                flashEnd = ticks + FLASH_TICKS
+            } else if (state.allocations != previous.allocations) {
+                flashedAllocation = null
+            }
+        }
         lastState = state
         lastConfig = config
         lastXp = xp
@@ -210,6 +269,7 @@ class PlayerExScreen : Screen(tr("title")) {
                 spend[i].tooltip = Tooltip.create(when {
                     remaining < allocationAmount -> tr("points_left", remaining, limit)
                     state.skillPoints < allocationAmount -> tr("missing_points", allocationAmount - state.skillPoints)
+                    allocationAmount == 1 -> tr("spend_one")
                     else -> tr("spend_count", allocationAmount)
                 })
                 refunds[i].active = ready && state.refundablePoints >= allocationAmount && count >= allocationAmount
@@ -228,6 +288,7 @@ class PlayerExScreen : Screen(tr("title")) {
             remaining == 0 -> tr("level_limit", cap)
             remaining < levelAmount -> tr("smaller_batch", remaining)
             xp < displayedCost -> tr("missing_xp", displayedCost - xp)
+            levelAmount == 1 -> tr("buy_level", displayedCost)
             else -> tr("buy_levels", levelAmount, displayedCost)
         })
     }
@@ -257,8 +318,9 @@ class PlayerExScreen : Screen(tr("title")) {
         frame(g)
         texture(g, "ivy", PANEL_WIDTH - 45, -12, 61, 89, 61, 89)
         texture(g, "right_tab", PANEL_WIDTH - 1, 45, 19, 55, 19, 55)
-        displayText(g, Component.literal(tr(page.key).string.uppercase(Locale.ROOT)), 80f, 9f, 1.2f, 132f, bold = false)
-        displayText(g, tr("level_progress", ClientPlayerExState.current().level, currentLevelCap()), 239f, 9f, 1.2f, 94f, outline = true)
+        displayText(g, pageTitle, PANEL_WIDTH / 4 - 4, 9, 146, GOLD, shadow = true)
+        displayText(g, playerName, PANEL_WIDTH * 3 / 4 - 15, 10, 126, 0x302519)
+        if (page != Page.COMBAT) pointBalance(g)
         when (page) {
             Page.ATTRIBUTES -> attributes(g, mouseX, mouseY)
             Page.COMBAT -> combat(g, mouseX, mouseY)
@@ -266,13 +328,74 @@ class PlayerExScreen : Screen(tr("title")) {
         }
         footer(g); g.pose().popPose()
         super.render(g, mouseX, mouseY, partialTick)
+        if (inside(mouseX, mouseY, 7, panelHeight - 37, 36, 33)) {
+            setTooltipForNextRenderPass(tr("level_progress", ClientPlayerExState.current().level, currentLevelCap()))
+        }
         hoveredAttribute?.let { id -> minecraft?.player?.let { player ->
             if (tooltipId != id || tooltipTick != ticks) {
-                tooltipId = id; tooltipTick = ticks; attributeTooltip = (AttributePresentation.tooltip(player, id) + schoolRequirementTooltip(id)).flatMap { font.split(it, min(220, width - 24).coerceAtLeast(80)) }
+                tooltipId = id
+                tooltipTick = ticks
+                val wrap = min(256, (width / scale).toInt() - 24).coerceAtLeast(80)
+                val lines = AttributePresentation.tooltip(player, id) + pointTooltip(id) + schoolRequirementTooltip(id)
+                attributeTooltip = lines.flatMap { font.split(it, wrap) }
             }
             setTooltipForNextRenderPass(attributeTooltip)
         } }
+        tipPositioner?.let { drawTooltip(g, it, mouseX, mouseY) }
+        tipPositioner = null
+        tipLines = emptyList()
     }
+
+    // Both native button hints and attribute details use the screen's deferred tooltip
+    // queue. Preserve the supplied positioner for keyboard focus and mouse hover.
+    override fun setTooltipForNextRenderPass(
+        lines: List<FormattedCharSequence>, positioner: ClientTooltipPositioner, replace: Boolean
+    ) {
+        if (replace || tipPositioner == null) {
+            tipLines = lines
+            tipPositioner = positioner
+        }
+    }
+
+    private fun drawTooltip(g: GuiGraphics, positioner: ClientTooltipPositioner, mx: Int, my: Int) {
+        if (tipLines.isEmpty()) return
+        val lineHeight = font.lineHeight + 1
+        val gap = if (tipLines.size > 1) 3 else 0
+        val w = tipLines.maxOf { font.width(it) } + 12
+        val h = tipLines.size * lineHeight + gap + 8
+        val fit = minOf(scale, (width - 8f) / w, (height - 8f) / h)
+        val scaledWidth = (w * fit).toInt()
+        val scaledHeight = (h * fit).toInt()
+        val pos = positioner.positionTooltip(width, height, mx, my, scaledWidth, scaledHeight)
+        val x = pos.x().coerceIn(3, width - scaledWidth - 3)
+        val y = pos.y().coerceIn(3, height - scaledHeight - 3)
+        g.pose().pushPose()
+        g.pose().translate(x.toFloat(), y.toFloat(), 400f)
+        g.pose().scale(fit, fit, 1f)
+        g.fill(1, 2, w + 2, h + 2, 0x60000000)
+        g.fillGradient(0, 0, w, h, 0xFFB29965.toInt(), 0xFF796343.toInt())
+        g.fillGradient(1, 1, w - 1, h - 1, 0xFF282521.toInt(), 0xFF15181A.toInt())
+        tipLines.forEachIndexed { i, line ->
+            val top = 5 + i * lineHeight + if (i == 0) 0 else gap
+            g.drawString(font, line, 6, top, if (i == 0) IVORY else WHITE, false)
+        }
+        g.pose().popPose()
+    }
+    private fun pointTooltip(id: ResourceLocation): List<Component> {
+        if (id !in PlayerEXAttributes.ALLOCATION_ATTRIBUTE_IDS) return emptyList()
+        val count = ClientPlayerExState.current().allocations[id] ?: 0
+        val cap = PlayerEXAttributes.cap(id)
+        if (cap == Int.MAX_VALUE) return emptyList()
+        val hint = when {
+            count > cap -> tr("points_retained")
+            cap == 0 -> tr("points_locked")
+            count == cap -> tr("points_full")
+            count == cap - 1 -> tr("point_available")
+            else -> tr("points_available", cap - count)
+        }
+        return listOf(tr("allocation_status", count, cap).copy().withColor(GOLD), hint)
+    }
+
     private fun schoolRequirementTooltip(id: ResourceLocation): List<Component> {
         if (id !in PlayerEXAttributes.IRON_SCHOOL_IDS) return emptyList()
         val settings = MagicIntegration.settings
@@ -283,9 +406,54 @@ class PlayerExScreen : Screen(tr("title")) {
         return listOf(tr("iron_unlocked_level", allowed)) +
             if (allowed < thresholds.size) listOf(tr("iron_next_level", allowed + 1, thresholds[allowed])) else emptyList()
     }
-    /** Expand blank header sections and rails while keeping the crest and corner details intact. */
+    private fun drawTab(g: GuiGraphics, width: Int) {
+        // Preserve the original bevels. Extend only the flat central column and side rails.
+        fun strip(x: Int, w: Int, u: Int, sourceWidth: Int) {
+            assetSlice(g, "top_tab", x, 0, w, 10, u, 0, sourceWidth, 10, 36, 19)
+            assetSlice(g, "top_tab", x, 10, w, TAB_HEIGHT - 19, u, 10, sourceWidth, 1, 36, 19)
+            assetSlice(g, "top_tab", x, TAB_HEIGHT - 9, w, 9, u, 10, sourceWidth, 9, 36, 19)
+        }
+        strip(0, 10, 0, 10)
+        strip(10, width - 20, 18, 1)
+        strip(width - 10, 10, 26, 10)
+    }
+
+    private fun panelBackground(g: GuiGraphics) {
+        val left = 5
+        val right = PANEL_WIDTH - left
+        val top = 25
+        val bottom = panelHeight - 5
+        val mid = PANEL_WIDTH / 2
+
+        // Tile the vanilla advancements stone at its native scale under a dark wash.
+        // Leave the frame, crest, header plates and controls in their original colours.
+        g.blit(STONE, left, top, 0f, 0f, right - left, bottom - top, 16, 16)
+        g.fillGradient(left, top, right, bottom, 0xCE18150F.toInt(), 0xDF060D10.toInt())
+        g.fillGradient(left, top, right, top + 19, 0x99000000.toInt(), 0)
+        g.fillGradient(left, bottom - 48, right, bottom, 0, 0x94000000.toInt())
+
+        // Taper a short shadow inward from each corner, beneath the original frame.
+        for (step in 1..5) {
+            val inset = step * 7
+            g.fillGradient(left, top, left + inset, top + 56, 0x15000000, 0)
+            g.fillGradient(right - inset, top, right, top + 56, 0x15000000, 0)
+            g.fillGradient(left, bottom - 68, left + inset, bottom, 0, 0x15000000)
+            g.fillGradient(right - inset, bottom - 68, right, bottom, 0, 0x15000000)
+        }
+
+        // Stop before the full-width magic summary or the health and oxygen bars.
+        val end = when (page) {
+            Page.ATTRIBUTES -> panelHeight - 76
+            Page.COMBAT -> panelHeight - 44
+            else -> summaryY - 8
+        }
+        g.fillGradient(mid - 1, 49, mid + 1, end, 0x60B7975D, 0x16B7975D)
+        g.fill(mid - 2, end - 2, mid + 2, end, 0x669F895D)
+        g.fill(mid - 1, end - 3, mid + 1, end + 1, 0x889F895D.toInt())
+    }
+
     private fun frame(g: GuiGraphics) {
-        g.fill(5, 25, PANEL_WIDTH - 5, panelHeight - 5, 0xF0181C1B.toInt())
+        panelBackground(g)
         // The crest's diagonal stonework extends beyond the shield itself.
         // Keep source columns 56..119 together; stretch only the plain header rails.
         val capWidth = 56
@@ -297,46 +465,68 @@ class PlayerExScreen : Screen(tr("title")) {
         slice(g, crestLeft, 0, crestWidth, 50, capWidth, 0, crestWidth, 50)
         slice(g, crestLeft + crestWidth, 0, railWidth, 29, 128, 0, 1, 29)
         slice(g, PANEL_WIDTH - capWidth, 0, capWidth, 50, 120, 0, capWidth, 50)
-        // Extend a straight row instead of stretching pixels from the lower artwork.
-        slice(g, 0, 50, 6, panelHeight - 64, 0, 100, 6, 1)
-        slice(g, PANEL_WIDTH - 6, 50, 6, panelHeight - 64, 170, 100, 6, 1)
-        slice(g, 0, panelHeight - 14, 12, 14, 0, 190, 12, 14)
-        slice(g, 12, panelHeight - 14, PANEL_WIDTH - 24, 14, 80, 190, 1, 14)
-        slice(g, PANEL_WIDTH - 12, panelHeight - 14, 12, 14, 164, 190, 12, 14)
+        // Keep the badge, tapered bezel and level button attached to the original frame.
+        val bottom = panelHeight - 40
+        slice(g, 0, 50, 6, bottom - 50, 0, 100, 6, 1)
+        slice(g, PANEL_WIDTH - 6, 50, 6, bottom - 50, 170, 100, 6, 1)
+        slice(g, 0, bottom, 110, 40, 0, 164, 110, 40)
+        slice(g, 110, bottom, PANEL_WIDTH - 176, 40, 110, 164, 1, 40)
+        slice(g, PANEL_WIDTH - 66, bottom, 66, 40, 110, 164, 66, 40)
     }
     private fun allocationRow(g: GuiGraphics, id: ResourceLocation, x: Int, y: Int) {
         val count = ClientPlayerExState.current().allocations[id] ?: 0
         val cap = PlayerEXAttributes.cap(id)
         val label = Component.literal(if (cap == Int.MAX_VALUE) count.toString() else "$count/$cap")
-        val right = 137 - textWidth(label)
-        val width = ((right - x - 4) / BODY_SCALE).toInt().coerceAtLeast(0)
-        text(g, Component.literal(font.plainSubstrByWidth(AttributePresentation.name(id).string, width)), x, y, WHITE)
-        text(g, label, right, y, if (count >= cap) 0x9DDB90 else GOLD)
+        val tint = when {
+            cap == 0 -> MUTED
+            count >= cap -> 0xA9DA94
+            else -> GOLD
+        }
+        text(g, fitLabel(AttributePresentation.name(id), REFUND_X - x - 2), x, y, if (cap == 0) MUTED else WHITE)
+        val valueWidth = SPEND_X - REFUND_X - ARROW_SIZE
+        displayText(g, label, SPEND_X - valueWidth / 2, y, valueWidth, tint)
+        if (cap in 1 until Int.MAX_VALUE) {
+            val top = y + if (magicPage) 10 else 12
+            val width = LEFT_END - x - 3
+            val filled = if (count > 0) (width.toLong() * count / cap).coerceIn(1L, width.toLong()).toInt() else 0
+            g.fill(x - 1, top - 1, x + width + 1, top + 3, 0xFF151515.toInt())
+            g.fill(x, top - 1, x + width, top, 0xFF776F5C.toInt())
+            g.fill(x, top, x + width, top + 2, 0xFF393936.toInt())
+            if (filled > 0) g.fill(x, top, x + filled, top + 2, opaque(tint))
+            // Visual divisions of the cap, independent of spell unlock requirements.
+            val divisions = min(cap, 4)
+            for (step in 1 until divisions) {
+                val offset = width * step / divisions
+                val mark = if (offset < filled) 0xFF997335 else 0xFF96886B
+                g.fill(x + offset, top - 1, x + offset + 1, top + 2, mark.toInt())
+            }
+        }
+    }
+
+    private fun pointBalance(g: GuiGraphics) {
+        val state = ClientPlayerExState.current()
+        text(g, tr("skill_points", state.skillPoints), 12, 48, GOLD)
+        text(g, tr("refund_points", state.refundablePoints), 12, 60, if (state.refundablePoints > 0) WHITE else MUTED)
     }
 
     private fun attributes(g: GuiGraphics, mx: Int, my: Int) {
-        val state = ClientPlayerExState.current()
-        text(g, tr("skill_points", state.skillPoints), 12, 48, WHITE)
-        text(g, tr("refund_points", state.refundablePoints), 12, 59, MUTED)
         primary.forEachIndexed { i, id ->
-            val y = 80 + i * 22
+            val y = allocationY(i)
+            highlight(g, id, y, mx, my)
             texture(g, icons[i], 12, y - 2, 13, 13, 13, 13)
             allocationRow(g, id, 28, y)
-            // Light row guides leave the supplied ornate dividers for section headings.
-            g.fill(28, y + 16, 163, y + 17, 0x405F685D)
-            hover(id, 12, y - 2, 125, 15, mx, my)
         }
-        heading(g, "vitality", "icon_heart", 180, 48)
-        stat(g, "playerex:health_regeneration", 180, 69, mx, my)
-        stat(g, "playerex:heal_amplification", 180, 86, mx, my)
-        stat(g, "minecraft:generic.movement_speed", 180, 103, mx, my)
-        heading(g, "resistances", "icon_bandage", 180, 126)
-        RESISTANCE_TYPES.forEachIndexed { i, id -> stat(g, "playerex:${id}_resistance", 180, 147 + i * 15, mx, my) }
+        heading(g, "vitality", "icon_heart", RIGHT_COLUMN, 48)
+        stat(g, "playerex:health_regeneration", RIGHT_COLUMN, 69, mx, my)
+        stat(g, "playerex:heal_amplification", RIGHT_COLUMN, 86, mx, my)
+        stat(g, "minecraft:generic.movement_speed", RIGHT_COLUMN, 103, mx, my)
+        heading(g, "resistances", "icon_bandage", RIGHT_COLUMN, 126)
+        RESISTANCE_TYPES.forEachIndexed { i, id -> stat(g, "playerex:${id}_resistance", RIGHT_COLUMN, 147 + i * 15, mx, my) }
         minecraft?.player?.let { player ->
-            centered(g, tr("health", AttributePresentation.number(player.health.toDouble()), AttributePresentation.number(player.maxHealth.toDouble())), 89, panelHeight - 68, WHITE)
-            bar(g, 24, panelHeight - 57, 130, "progress_bar_red", player.health / player.maxHealth.toDouble())
-            centered(g, tr("oxygen", player.airSupply.coerceAtLeast(0), player.maxAirSupply), 249, panelHeight - 68, WHITE)
-            bar(g, 184, panelHeight - 57, 130, "progress_bar_blue", player.airSupply / player.maxAirSupply.toDouble())
+            centered(g, tr("health", AttributePresentation.shortNumber(player.health.toDouble()), AttributePresentation.shortNumber(player.maxHealth.toDouble())), 12 + COLUMN_WIDTH / 2, panelHeight - 68, WHITE)
+            bar(g, 20, panelHeight - 57, COLUMN_WIDTH - 16, "progress_bar_red", player.health / player.maxHealth.toDouble())
+            centered(g, tr("oxygen", player.airSupply.coerceAtLeast(0), player.maxAirSupply), RIGHT_COLUMN + COLUMN_WIDTH / 2, panelHeight - 68, WHITE)
+            bar(g, RIGHT_COLUMN + 8, panelHeight - 57, COLUMN_WIDTH - 16, "progress_bar_blue", player.airSupply / player.maxAirSupply.toDouble())
         }
     }
     private fun combat(g: GuiGraphics, mx: Int, my: Int) {
@@ -346,93 +536,125 @@ class PlayerExScreen : Screen(tr("title")) {
         heading(g, "defense", "icon_shield", 12, 145)
         DEFENSE_STATS
             .forEachIndexed { i, id -> stat(g, id, 12, 166 + i * 15, mx, my) }
-        heading(g, "ranged", "icon_bow", 180, 48)
+        heading(g, "ranged", "icon_bow", RIGHT_COLUMN, 48)
         RANGED_STATS
-            .forEachIndexed { i, id -> stat(g, id, 180, 69 + i * 16, mx, my) }
-        heading(g, "miscellaneous", "icon_running", 180, 145)
+            .forEachIndexed { i, id -> stat(g, id, RIGHT_COLUMN, 69 + i * 16, mx, my) }
+        heading(g, "miscellaneous", "icon_running", RIGHT_COLUMN, 145)
         MISCELLANEOUS_STATS
-            .forEachIndexed { i, id -> stat(g, id, 180, 166 + i * 15, mx, my) }
+            .forEachIndexed { i, id -> stat(g, id, RIGHT_COLUMN, 166 + i * 15, mx, my) }
     }
     private fun spells(g: GuiGraphics, mx: Int, my: Int) {
-        val state = ClientPlayerExState.current()
-        text(g, tr("skill_points", state.skillPoints), 12, 48, WHITE)
-        text(g, tr("refund_points", state.refundablePoints), 12, 59, MUTED)
+        heading(g, "spell_power", "icon_helix", RIGHT_COLUMN, 48)
         allocationTargets.forEachIndexed { i, allocation ->
-            val y = 80 + i * allocationRowSpacing
+            val y = allocationY(i)
+            highlight(g, allocation, y, mx, my)
             SpellSchoolSymbols.icon(allocation)?.let { text(g, it, 12, y, WHITE) }
-            allocationRow(g, allocation, 23, y)
-            hover(allocation, 12, y - 2, 125, 15, mx, my)
+            allocationRow(g, allocation, 28, y)
+            val power = PlayerEXAttributes.SPELL_SCHOOL_IDS.getValue(allocation)
+            stat(g, power.toString(), RIGHT_COLUMN, y, mx, my, school = allocation)
         }
         if (allocationTargets.isEmpty()) {
             text(g, tr("spells_unavailable"), 12, 80, MUTED)
-            font.split(tr("spells_optional"), (146 / BODY_SCALE).toInt()).forEachIndexed { i, line -> text(g, line, 12, 94 + i * 10, MUTED) }
+            font.split(tr("spells_optional"), COLUMN_WIDTH).forEachIndexed { i, line -> text(g, line, 12, 94 + i * 10, MUTED) }
         }
-        heading(g, "spell_power", "icon_helix", 180, 48)
-        allocationTargets.forEachIndexed { i, allocation ->
-            stat(g, PlayerEXAttributes.SPELL_SCHOOL_IDS.getValue(allocation).toString(), 180, 69 + i * 14, mx, my)
-        }
-        val secondaryHeadingY = if (page == Page.IRON) 192 else 215
-        val secondaryRowSpacing = if (page == Page.IRON) 12 else 14
-        heading(g, if (page == Page.IRON) "iron_magic_stats" else "spell_criticals", "icon_clover", 180, secondaryHeadingY)
-        (if (page == Page.IRON) IRON_MAGIC_STATS else SPELL_CRITICAL_STATS).forEachIndexed { i, id ->
-            stat(g, id, 180, secondaryHeadingY + 21 + i * secondaryRowSpacing, mx, my)
+        val iron = page == Page.IRON
+        val summary = tr(if (iron) "iron_magic_stats" else "spell_criticals")
+        val half = font.width(summary) / 2
+        val rail = (PANEL_WIDTH / 2 - half - 22).coerceAtLeast(8)
+        divider(g, 12, summaryY + 1, rail)
+        divider(g, PANEL_WIDTH - 12 - rail, summaryY + 1, rail)
+        centered(g, summary, PANEL_WIDTH / 2, summaryY, GOLD)
+        if (iron) {
+            IRON_MAGIC_STATS.forEachIndexed { i, raw ->
+                stat(g, raw, if (i < 3) 12 else RIGHT_COLUMN, summaryY + 18 + (i % 3) * 15, mx, my)
+            }
+        } else {
+            SPELL_CRITICAL_STATS.forEachIndexed { i, raw ->
+                stat(g, raw, PANEL_WIDTH / 2 + (i - 1) * 120, summaryY + 17, mx, my, stacked = true)
+            }
         }
         mana?.takeIf { page == Page.SPELLS }?.let { value ->
-            centered(g, tr("mana", String.format(Locale.ROOT, "%.1f", value.current), String.format(Locale.ROOT, "%.1f", value.maximum)), 168, panelHeight - 67, WHITE)
-            bar(g, 36, panelHeight - 55, 264, "progress_bar_blue", if (value.maximum > 0) (value.current / value.maximum).toDouble() else 0.0)
+            centered(g, tr("mana", String.format(Locale.ROOT, "%.1f", value.current), String.format(Locale.ROOT, "%.1f", value.maximum)), PANEL_WIDTH / 2, panelHeight - 67, WHITE)
+            bar(g, 36, panelHeight - 55, PANEL_WIDTH - 72, "progress_bar_blue", if (value.maximum > 0) (value.current / value.maximum).toDouble() else 0.0)
         }
     }
     private fun heading(g: GuiGraphics, key: String, icon: String, x: Int, y: Int) {
-        texture(g, icon, x, y - 3, 13, 13, 13, 13); headerText(g, tr(key), x + 16, y, GOLD)
-        divider(g, x, y + 10, 144)
+        texture(g, icon, x, y - 3, 13, 13, 13, 13)
+        text(g, fitLabel(tr(key), COLUMN_WIDTH - 17), x + 17, y, GOLD)
+        divider(g, x, y + 12, COLUMN_WIDTH)
     }
     private fun divider(g: GuiGraphics, x: Int, y: Int, w: Int) {
-        assetSlice(g, "small_divider", x, y, 4, 6, 0, 0, 4, 6, 79, 6)
-        assetSlice(g, "small_divider", x + 4, y, w - 8, 6, 40, 0, 1, 6, 79, 6)
-        assetSlice(g, "small_divider", x + w - 4, y, 4, 6, 75, 0, 4, 6, 79, 6)
+        g.fill(x + 3, y + 2, x + w - 3, y + 3, 0x807E775D.toInt())
+        assetSlice(g, "small_divider", x, y, 3, 5, 0, 0, 3, 5, 79, 6)
+        assetSlice(g, "small_divider", x + w - 3, y, 3, 5, 76, 0, 3, 5, 79, 6)
     }
-    private fun stat(g: GuiGraphics, raw: String, x: Int, y: Int, mx: Int, my: Int) {
+    private fun stat(
+        g: GuiGraphics, raw: String, x: Int, y: Int, mx: Int, my: Int,
+        stacked: Boolean = false, school: ResourceLocation? = null
+    ) {
         val id = id(raw); val player = minecraft?.player ?: return
         val shown = shownValues.getOrPut(id) {
             val current = AttributePresentation.value(player, id)
-            val name = if (BuiltInRegistries.ATTRIBUTE.containsKey(id)) AttributePresentation.displayName(id)
-                else tr("optional_${id.path.substringAfterLast('.')}")
-            val value = Component.literal(AttributePresentation.displayed(player, id, current))
+            val name = if (school != null) tr("school_power", AttributePresentation.name(school)) else when (raw) {
+                "minecraft:generic.knockback_resistance" -> tr("knockback_short")
+                "spell_power:critical_damage" -> tr("optional_critical_damage")
+                "spell_power:critical_chance" -> tr("optional_critical_chance")
+                else -> if (BuiltInRegistries.ATTRIBUTE.containsKey(id)) AttributePresentation.displayName(id)
+                    else tr("optional_${id.path.substringAfterLast('.')}")
+            }
+            val value = Component.literal(AttributePresentation.compactValue(player, id, current))
             val width = textWidth(value)
             val icon = SpellSchoolSymbols.icon(id)
-            val inset = if (icon == null) 0 else 11
-            val labelWidth = ((138 - inset - width) / BODY_SCALE).toInt().coerceAtLeast(0)
-            StatText(Component.literal(font.plainSubstrByWidth(name.string, labelWidth)), value, width, current != null, icon)
+            val inset = if (icon == null) 0 else 14
+            val labelWidth = if (stacked) 100 else (COLUMN_WIDTH - 5 - inset - width).coerceAtLeast(0)
+            StatText(fitLabel(name, labelWidth), value, width, current != null, icon)
         }
-        val inset = if (shown.icon == null) 0 else 11
+        if (stacked) {
+            if (shown.available && inside(mx, my, x - 51, y - 2, 102, 24)) {
+                hoveredAttribute = id
+                rowHighlight(g, x - 51, y - 2, x + 51, y + 22)
+            }
+            centered(g, shown.name, x, y, if (shown.available) WHITE else MUTED)
+            centered(g, shown.value, x, y + 12, if (shown.available) GOLD else MUTED)
+            return
+        }
+        if (shown.available && inside(mx, my, x - 2, y - 2, COLUMN_WIDTH + 4, 12)) {
+            hoveredAttribute = id
+            rowHighlight(g, x - 2, y - 2, x + COLUMN_WIDTH + 2, y + 10)
+        }
+        val inset = if (shown.icon == null) 0 else 14
         shown.icon?.let { text(g, it, x, y, WHITE) }
         text(g, shown.name, x + inset, y, if (shown.available) WHITE else MUTED)
-        text(g, shown.value, x + 146 - shown.width, y, if (shown.available) GOLD else MUTED)
-        if (shown.available) hover(id, x, y - 1, 146, 11, mx, my)
+        text(g, shown.value, x + COLUMN_WIDTH - shown.width, y, if (shown.available) GOLD else MUTED)
     }
     private fun footer(g: GuiGraphics) {
         val state = ClientPlayerExState.current(); val xp = minecraft?.player?.experienceLevel ?: 0; val needed = displayedCost
         val cap = currentLevelCap()
-        // Keep the badge and its tapered ornament together; extend the flat track.
-        assetSlice(g, "bottom_hud_disconnected", 9, panelHeight - 45, 100, 34, 0, 0, 100, 34, 159, 34)
-        assetSlice(g, "bottom_hud_disconnected", 109, panelHeight - 45, PANEL_WIDTH - 153, 34, 120, 0, 1, 34, 159, 34)
-        assetSlice(g, "bottom_hud_disconnected", PANEL_WIDTH - 44, panelHeight - 45, 20, 34, 139, 0, 20, 34, 159, 34)
-        // Visible inner face: source x=11..38, y=10..32, translated by (9, panelHeight-45).
-        displayText(g, Component.literal(state.level.toString()), 34f, panelHeight - 28f, 1.25f, 24f)
-        // The supplied 92×3 gold strip belongs in the HUD's recessed lane (source rows 24–26).
-        val fill = (243 * (if (state.level >= cap || needed <= 0) 1.0 else (xp.toDouble() / needed).coerceIn(0.0, 1.0))).toInt()
+        // Follow the inside of the stone arch, preserving the original rim and grain.
+        val bottom = panelHeight
+        g.fill(19, bottom - 32, 31, bottom - 30, 0xBD25160B.toInt())
+        g.fillGradient(15, bottom - 30, 35, bottom - 26, 0xBD25160B.toInt(), 0xAB4D2E15.toInt())
+        g.fillGradient(13, bottom - 26, 37, bottom - 21, 0xAB4D2E15.toInt(), 0xAB603E20.toInt())
+        g.fillGradient(11, bottom - 21, 39, bottom - 6, 0xAB603E20.toInt(), 0xBB321C0D.toInt())
+        displayText(g, Component.literal(state.level.toString()), 25, bottom - 20, 28, 0xFFC068, shadow = true)
+        val trackLeft = 46
+        val trackWidth = PANEL_WIDTH - trackLeft - 38
+        val fraction = if (state.level >= cap || needed <= 0) 1.0 else (xp.toDouble() / needed).coerceIn(0.0, 1.0)
+        val fill = (trackWidth * fraction).toInt()
         if (fill > 0) {
-            g.enableScissor(originX + (55 * scale).toInt(), originY + ((panelHeight - 21) * scale).toInt(),
-                originX + ((55 + fill) * scale).toInt(), originY + ((panelHeight - 18) * scale).toInt())
-            texture(g, "progress_bar_bottom", 55, panelHeight - 21, 243, 3, 92, 3)
+            g.enableScissor(originX + (trackLeft * scale).toInt(), originY + ((panelHeight - 15) * scale).toInt(),
+                originX + ((trackLeft + fill) * scale).toInt(), originY + ((panelHeight - 12) * scale).toInt())
+            texture(g, "progress_bar_bottom", trackLeft, panelHeight - 15, trackWidth, 3, 92, 3)
             g.disableScissor()
         }
         val status = when {
             state.level >= cap -> tr("dimension_cap", cap)
-            levelAmount > cap - state.level -> tr("smaller_batch", cap - state.level)
+            levelAmount > cap - state.level -> tr("levels_remaining", cap - state.level)
             else -> tr("xp", xp, needed)
         }
-        centered(g, status, PANEL_WIDTH / 2, panelHeight - 40, WHITE)
+        // Center over the XP track unless a long translation needs the space by the multiplier.
+        val statusCenter = maxOf(trackLeft + trackWidth / 2, 104 + min(textWidth(status), 164) / 2)
+        displayText(g, status, statusCenter, panelHeight - 33, 164, WHITE)
     }
     private fun bar(g: GuiGraphics, x: Int, y: Int, w: Int, name: String, fraction: Double) {
         texture(g, "progress_bar_empty", x, y, w, 8, 122, 8)
@@ -442,40 +664,66 @@ class PlayerExScreen : Screen(tr("title")) {
             texture(g, name, x, y, w, 8, 122, 8); g.disableScissor()
         }
     }
-    private fun hover(id: ResourceLocation, x: Int, y: Int, w: Int, h: Int, mx: Int, my: Int) {
-        val lx = (mx - originX) / scale; val ly = (my - originY) / scale
-        if (lx >= x && lx < x + w && ly >= y && ly < y + h) hoveredAttribute = id
+    private fun inside(mx: Int, my: Int, x: Int, y: Int, w: Int, h: Int): Boolean {
+        val lx = (mx - originX) / scale
+        val ly = (my - originY) / scale
+        return lx >= x && lx < x + w && ly >= y && ly < y + h
     }
-    private fun opaque(color: Int): Int = color or 0xFF000000.toInt()
-    private fun displayText(g: GuiGraphics, c: Component, centerX: Float, y: Float, requestedScale: Float, availableWidth: Float, color: Int = 0xF2D36B, bold: Boolean = true, outline: Boolean = false) {
-        val label = if (bold) c.copy().withStyle(ChatFormatting.BOLD) else c
-        val textWidth = font.width(label)
-        val size = min(requestedScale, availableWidth / textWidth.coerceAtLeast(1))
-        g.pose().pushPose(); g.pose().translate(centerX - textWidth * size / 2f, y, 0f); g.pose().scale(size, size, 1f)
-        if (outline) {
-            g.drawString(font, label, -1, 0, LEVEL_OUTLINE, false)
-            g.drawString(font, label, 1, 0, LEVEL_OUTLINE, false)
-            g.drawString(font, label, 0, -1, LEVEL_OUTLINE, false)
-            g.drawString(font, label, 0, 1, LEVEL_OUTLINE, false)
+
+    private fun rowHighlight(g: GuiGraphics, left: Int, top: Int, right: Int, bottom: Int) {
+        g.fillGradient(left, top, right, bottom, 0x24F2CE83, 0x10F2CE83)
+        g.fill(left, top + 1, left + 1, bottom - 1, 0xA4D4AC62.toInt())
+    }
+
+    private fun highlight(g: GuiGraphics, id: ResourceLocation, y: Int, mx: Int, my: Int) {
+        val height = if (magicPage) 16 else 21
+        val top = y - 3
+        val remaining = flashEnd - ticks
+        if (id == flashedAllocation && remaining > 0) {
+            val alpha = 70 * remaining / FLASH_TICKS
+            g.fill(10, top, LEFT_END + 2, top + height, (alpha shl 24) or 0xFFC256)
         }
-        g.drawString(font, label, 0, 0, color, false)
+        if (!inside(mx, my, 10, top, LEFT_END - 8, height)) return
+        rowHighlight(g, 10, top, LEFT_END + 2, top + height)
+        if (!inside(mx, my, REFUND_X, y - 3, ARROW_SIZE, ARROW_SIZE) &&
+            !inside(mx, my, SPEND_X, y - 3, ARROW_SIZE, ARROW_SIZE)) hoveredAttribute = id
+    }
+
+    private fun fitLabel(label: Component, width: Int): Component {
+        if (font.width(label) <= width) return label
+        val short = font.plainSubstrByWidth(label.string, (width - font.width("…")).coerceAtLeast(0))
+        return Component.literal(short.trimEnd() + "…")
+    }
+
+    private fun opaque(color: Int): Int = color or 0xFF000000.toInt()
+    private fun displayText(
+        g: GuiGraphics, c: Component, centerX: Int, y: Int, availableWidth: Int,
+        color: Int, shadow: Boolean = false
+    ) {
+        val textWidth = font.width(c).coerceAtLeast(1)
+        val size = min(1f, availableWidth.toFloat() / textWidth)
+        val left = centerX - ((textWidth - 1) * size).toInt() / 2
+        val top = y - ((size - 1) * 4).toInt()
+        g.pose().pushPose()
+        g.pose().translate(left.toFloat(), top.toFloat(), 0f)
+        g.pose().scale(size, size, 1f)
+        g.drawString(font, c, 0, 0, color, shadow)
         g.pose().popPose()
     }
-    private fun headerText(g: GuiGraphics, c: Component, x: Int, y: Int, color: Int) { g.drawString(font, c, x, y, color, false) }
-    private fun textWidth(c: Component): Int = kotlin.math.ceil(font.width(c) * BODY_SCALE).toInt()
+
+    private fun textWidth(c: Component): Int = font.width(c)
     private fun text(g: GuiGraphics, c: Component, x: Int, y: Int, color: Int) {
         text(g, c.visualOrderText, x, y, color)
     }
     private fun text(g: GuiGraphics, c: FormattedCharSequence, x: Int, y: Int, color: Int) {
-        g.pose().pushPose(); g.pose().translate(x.toFloat(), y.toFloat(), 0f); g.pose().scale(BODY_SCALE, BODY_SCALE, 1f)
-        g.drawString(font, c, 0, 0, color, false); g.pose().popPose()
+        g.drawString(font, c, x, y, color, false)
     }
     private fun centered(g: GuiGraphics, c: Component, x: Int, y: Int, color: Int) { text(g, c, x - textWidth(c) / 2, y, color) }
     private fun texture(g: GuiGraphics, name: String, x: Int, y: Int, w: Int, h: Int, tw: Int, th: Int) {
         g.blit(id("playerex:textures/gui/poke/$name.png"), x, y, w, h, 0f, 0f, tw, th, tw, th)
     }
     private fun slice(g: GuiGraphics, x: Int, y: Int, w: Int, h: Int, u: Int, v: Int, sw: Int, sh: Int) {
-        assetSlice(g, "base_nobottom", x, y, w, h, u, v, sw, sh, 176, 204)
+        assetSlice(g, "base", x, y, w, h, u, v, sw, sh, 176, 204)
     }
     private fun assetSlice(g: GuiGraphics, name: String, x: Int, y: Int, w: Int, h: Int, u: Int, v: Int, sw: Int, sh: Int, tw: Int, th: Int) {
         g.blit(id("playerex:textures/gui/poke/$name.png"), x, y, w, h, u.toFloat(), v.toFloat(), sw, sh, tw, th)
@@ -483,12 +731,20 @@ class PlayerExScreen : Screen(tr("title")) {
     private fun id(raw: String): ResourceLocation = ids.getOrPut(raw) { ResourceLocation.parse(raw) }
     override fun isPauseScreen() = false
     companion object {
-        private const val PANEL_WIDTH = 340
-        private const val BODY_SCALE = 0.85f
-        private const val LEVEL_OUTLINE = 0x58431E
-        private const val GOLD = 0xE1C98A
-        private const val WHITE = 0xE9E5D9
-        private const val MUTED = 0x90978C
+        private val STONE = ResourceLocation.withDefaultNamespace("textures/gui/advancements/backgrounds/stone.png")
+        private const val PANEL_WIDTH = 376
+        private const val LEFT_END = PANEL_WIDTH / 2 - 10
+        private const val COLUMN_WIDTH = LEFT_END - 12
+        private const val RIGHT_COLUMN = PANEL_WIDTH / 2 + 10
+        private const val ARROW_SIZE = 13
+        private const val SPEND_X = LEFT_END - ARROW_SIZE
+        private const val REFUND_X = SPEND_X - 42 - ARROW_SIZE
+        private const val TAB_HEIGHT = 24
+        private const val FLASH_TICKS = 9
+        private const val GOLD = 0xF3D18A
+        private const val IVORY = 0xFFF6DA
+        private const val WHITE = 0xF6EAD2
+        private const val MUTED = 0xADA99E
         private val RESISTANCE_TYPES = listOf("fire", "freeze", "lightning", "poison", "wither")
         private val MELEE_STATS = listOf("minecraft:generic.attack_damage", "minecraft:generic.attack_speed", "playerex:melee_crit_damage", "playerex:melee_crit_chance")
         private val DEFENSE_STATS = listOf("minecraft:generic.armor", "minecraft:generic.armor_toughness", "minecraft:generic.knockback_resistance", "playerex:evasion", "spell_power:resistance.generic")

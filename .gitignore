@@ -40,3 +40,7 @@ Thumbs.db
 /*.log
 /TESTING_ALPHA*.md
 /itemstack-api.txt
+
+# Python release helpers
+__pycache__/
+.ruff_cache/

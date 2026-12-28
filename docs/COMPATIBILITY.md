@@ -1,16 +1,48 @@
-# Compatibility
+# PlayerEx settings and compatibility
 
-Minecraft 1.21.1; Java 21; Fabric and NeoForge. Common code owns gameplay, attachment schemas and server-authoritative transactions. Loader adapters own attachment storage, registration and networking. Clients and servers should use matching PlayerEx builds.
+## Change the level cap
+
+Open **PlayerEx** in your mod settings and look for **Maximum player level**. Enter the level you want and choose **Done**. On a server, ask the host to make the change. You can do this in PlayerEx without editing Data Attributes.
+
+For example, the settings below let you reach **level 150**, earn **two points per level**, and put up to **40 points in each attribute** and **20 in each spell school**.
+
+<p align="center">
+<a href="images/playerex-settings.webp"><img src="images/playerex-settings.webp" alt="Changing Maximum player level from 100 to 150 in PlayerEx" width="520"></a>
+</p>
+
+If you prefer editing files, these are the same four settings in `config/playerex/config.json5`. Update the matching lines in your existing file.
+
+```json
+{
+  "maxPlayerLevel": 150,
+  "maxAttributePoints": 40,
+  "maxSchoolPoints": 20,
+  "skillPointsPerLevelUp": 2
+}
+```
+
+- Set a limit to `-1` to use your pack’s default. A limit of `0` stops new levels or spending in that category. Lowering a limit keeps the points you already spent.
+- Want more room for Strength alone? Open **Individual point limits** and set `strength` to `60`. The other attributes keep their limit of 40.
+- **Skill points per level up** only affects future levels.
+- **Enable dimension level caps** lets you unlock a higher cap as you explore. The default route goes from level 10 in the Overworld to 20 in the Nether and then to your full cap in the End. You keep each unlock when you return home.
 
 ## Required dependencies
 
-Public Data Attributes 3.0.0 or newer supplies attribute semantics and relationships. Fzzy Config supplies configuration. Fabric needs Fabric API 0.116.15+ and Fabric Language Kotlin 1.13.7+kotlin.2.2.21+; NeoForge needs KotlinForForge 5.11.0+. Exact loader/build versions are declared in `libraries.toml` and `build.gradle.kts`.
+Use matching client and server builds. Every version needs Fzzy Config. Fabric also needs Fabric API and Fabric Language Kotlin. Forge and NeoForge need Kotlin for Forge.
 
-**Remnant 3.0.1 is required and bundled as a separate nested mod on each loader.** It owns its mod ID, entrypoints and saved offline ledger. PlayerEx registers `playerex:player` directly. Loader-native PlayerEx attachments remain canonical live progression state. The public loader-specific JAR is downloaded from Modrinth Maven and nested without modifying its bytes. Its upstream license is retained in `META-INF/licenses/Remnant-LICENSE`; source is available at https://github.com/BareMinimumStudios/remnant. No separate installation is needed. Crunch is also nested.
+| Minecraft | Java | Loaders | Data Attributes | Bundled Remnant |
+| --- | --- | --- | --- | --- |
+| 1.20.1 | 17 | Fabric, Forge | 3.2.0+ | 3.1.0 |
+| 1.21.1 | 21 | Fabric, NeoForge | 3.1.1+ | 3.0.1 |
+| 26.3 | 25 | Fabric, NeoForge | 3.2.0+ | 3.1.0 |
+
+PlayerEx bundles Remnant and Crunch. You don’t need to install them separately.
 
 WizardEx and RelicEx are deprecated as standalone addons because their content is built into PlayerEx 5.0.0. The old addon JARs are not compatible with this port.
 
-## Optional integrations
+## Optional integrations on 1.21.1
+
+The 1.20.1 and 26.3 builds do not include the Iron’s casting adapter or the Fabric Spell Engine mana and rune hooks.
 
 - Iron's Spells 'n Spellbooks 1.21.1-3.16.4 or newer: optional NeoForge-only native school progression, configurable attribute bonuses and server-side spell-level requirements. The API is compile-only; install Iron's and its own dependencies separately.
 - Spell Power: external power/critical attributes and built-in WizardEx school progression.

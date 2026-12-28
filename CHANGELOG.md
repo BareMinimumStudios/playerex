@@ -9,17 +9,23 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Added
 
-- Set player level, primary attribute and spell school limits in PlayerEx. Individual limits take precedence over group settings.
-- See your current level cap and point limits on the character sheet. Hover the controls to check missing XP, points or room for a smaller purchase.
+- PlayerEx now supports Minecraft 1.20.1 on Fabric and Forge, and 26.3 on Fabric and NeoForge. Both versions require Data Attributes 3.2.0 or newer and bundle Remnant 3.1.0.
+- Set the maximum player level, primary attribute limits and spell school limits in PlayerEx. You can override the group limit for an individual attribute or school.
+- Hover over an attribute to see how many points you’ve spent and how many more you can invest. Level-up tooltips tell you how much XP you need and when a smaller purchase will fit under the cap.
+- Choose a Minecraft version in GitHub Actions to prepare both loader files. If one upload fails, you can retry just that loader on Modrinth or CurseForge.
 
 ### Changed
 
-- Update bundled Remnant to 3.0.1 and require Data Attributes 3.1.1 on Fabric and NeoForge.
+- The character screen is slightly wider, with labeled tabs, clearer point totals and a single level badge beside the XP bar. Hovering over a stat shows its full value.
+- Minecraft 1.21.1 requires Data Attributes 3.1.1 or newer and bundles Remnant 3.0.1. Iron’s Spells casting requirements on NeoForge and Spell Engine mana and rune handling on Fabric remain exclusive to 1.21.1.
+- The README and shared Modrinth and CurseForge page use smaller WebP previews, including a walkthrough of the level cap settings.
+- Publishing runs queue separately for each Minecraft version. Branch builds and release uploads use the same build and verification steps.
 
 ### Fixed
 
-- Skill grants and refunds count allocated points independently of equipment bonuses.
-- Preserve the original tab edges, stone corners, and level badge ornament when resizing the character screen.
+- Skill grants and refunds now count allocated points independently of equipment bonuses.
+- Resizing the character screen preserves the original tab edges, stone corners and level badge ornament.
+- Fixed a crash when rendering relic helmets on Minecraft 26.3. Helmets and chest pieces now use separate models so equipping one keeps the other visible.
 
 ## [5.1.1] - 2026-11-27
 

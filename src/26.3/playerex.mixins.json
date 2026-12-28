@@ -1,0 +1,32 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.bibireden.playerex.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "mixins": [
+    "ExperienceOrbMixin",
+    "LivingEntityGameplayMixin",
+    "AbstractArrowGameplayMixin",
+    "ItemStackGameplayMixin",
+    "PlayerGameplayMixin",
+    "ServerPlayerProgressionMixin",
+    "InventoryGameplayMixin",
+    "LootTableRelicMixin",
+    "AnvilRelicMixin",
+    "RepairRelicMixin",
+    "ModernCombatMixin",
+    "ModernDurabilityMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  },
+  "client": [
+    "client.ClientAttributeSyncMixin",
+    "client.InventoryScreenMixin",
+    "client.RelicArmorLayerMixin",
+    "client.PlayerNameplateMixin",
+    "client.EquipmentTooltipMixin",
+    "client.ModifierDisplayMixin",
+    "client.BrokenItemOverlayMixin"
+  ]
+}

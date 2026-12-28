@@ -1,56 +1,40 @@
-# Preparing a release
+# Building and releasing PlayerEx
 
-PlayerEx builds both Minecraft 1.21.1 loaders from the same source. The current source version is **5.2.0**; the mod metadata has no alpha, beta or Minecraft suffix.
+Pick a Minecraft target. Each build produces both loader files from the same checkout.
 
-## Before publishing
+| Target | Loaders | Build JDK | Game JDK |
+| --- | --- | --- | --- |
+| 1.20.1 | Fabric and Forge | 21 with a Java 17 toolchain | 17 |
+| 1.21.1 (default) | Fabric and NeoForge | 21 | 21 |
+| 26.3 | Fabric and NeoForge | 25 | 25 |
 
-Use Java 21 and the included wrapper. Run `./gradlew clean build --warning-mode all` on Linux/macOS or `.\gradlew.bat clean build --warning-mode all` on Windows. Then run `python3 scripts/release.py --stage` (or `python` on Windows).
+## Local build
 
-The release script checks the version, dated changelog section, loader metadata, required dependencies, vanilla language files and the exact bytes of the public nested Remnant JAR. It also rejects test probes and shaded Remnant classes. It stages only the two production JARs, SHA-256 checksums and the current release notes under `build/release/`.
+Use Python 3.11 or later and the included Gradle wrapper. From Bash, run `bash scripts/build.sh -PminecraftTarget=1.20.1`. Replace the target with the version you want.
 
-Keep configuration caching and parallel project execution disabled in `gradle.properties`. The current Cloche NeoForge patcher resolves dependencies during task execution; enabling configuration caching can make a fresh runner fail with an exclusive-lock error. Gradle's normal build cache remains enabled.
+In PowerShell, run these commands from the repository root.
 
-The build resolves public dependencies through Modrinth Maven. `libraries.toml` pins Data Attributes 3.1.1 to `JYzapxf4` (Fabric) and `YD4tODR4` (NeoForge), and Remnant 3.0.1 to `wAxa4sml` (Fabric) and `twHaheo4` (NeoForge). When updating Remnant, update the expected SHA-512 values in `scripts/release.py` from the public Modrinth version metadata as well. A dependency update needs a build and runtime check on both loaders.
+```powershell
+$mc = "26.3"
+.\gradlew.bat "-PminecraftTarget=$mc" check build
+if ($LASTEXITCODE -eq 0) { python scripts/release.py --minecraft $mc --stage }
+```
 
-Before calling a build ready, check the GUI, tooltips, armor and connected-player lifecycle in-game. Compilation and a dedicated-server test cannot verify those client behaviors.
+Find the verified JARs, release notes and checksums in `build/release/<minecraft>/`. The release script checks the loader metadata, nested Remnant JAR and changelog. When updating Remnant, update its public SHA-512 digests in `scripts/release.py` too.
+
+The 1.21.1 sources are shared. For 1.20.1 and 26.3, Gradle runs `scripts/port.py` and applies the loader and version overrides in `src/<minecraft>/`. Edit those sources instead of the generated files under `build/`. Keep configuration caching and parallel project execution disabled for Cloche.
 
 ## GitHub Actions
 
-The build workflow runs for pull requests and pushes to `main`, `1.21.1` and branches below `1.21.1/`. It compiles both loaders, runs shared checks and uploads the production JARs without publishing them.
+**Build and verify** runs on branch pushes and pull requests. A manual run can check one version or all three. **Prepare or publish** calls that same build for the selected Minecraft version. Choose **prepare** to inspect the artifacts without uploading a release.
 
-The publish workflow follows Remnant's mc-publish setup: one verified build, separate loader/platform jobs and a GitHub release job. Actions are pinned to commit hashes. Marketplace jobs have read-only repository permissions; only the GitHub release job can write a release.
+1. Update `mod_version` in `gradle.properties` and move the relevant changes from `[Unreleased]` into a dated `## [x.y.z] - YYYY-MM-DD` section in `CHANGELOG.md`. Use [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) headings.
+2. Test the matching client and server on each loader, including a reconnect, character sheet, level cap, equipment, tooltips and relevant optional integrations.
+3. Select the intended commit and Minecraft version. Choose **github**, **modrinth**, **curseforge** or **all**. GitHub always receives the pair of JARs. The loader selector filters storefront uploads only.
+4. Alternatively, push a matching tag such as `v5.2.0+1.20.1` to publish both loaders for that Minecraft version to all three destinations. A plain `v5.2.0` tag remains a 1.21.1 release. Use just one trigger per release.
 
-Add these repository or organization Actions secrets:
+Storefront names follow `5.2.0+1.20.1-forge` and `5.2.0+26.3-fabric`. Publishing queues are separate per Minecraft version. On a partial failure, retry only the failed storefront and loader at the same commit. Repeating a successful upload can create duplicates.
 
-- `MODRINTH_TOKEN`: permission to upload to PlayerEx, project `4UKlJSdk`.
-- `CURSEFORGE_TOKEN`: permission to upload to PlayerEx, project `958325`.
+Set the Actions secrets `MODRINTH_TOKEN` for project `4UKlJSdk` and `CURSEFORGE_TOKEN` for project `958325`. The GitHub release job uses the built-in token with write access to releases. Build jobs need read access only.
 
-`GITHUB_TOKEN` is supplied by GitHub. No token belongs in source files.
-
-Publishing starts when a matching tag is pushed, or when an authorized maintainer runs the publish workflow manually. For this version, the tag is **`v5.2.0`**. Both workflows validate the current dated changelog entry before compiling. Publishing also checks that the tag matches the installed version.
-
-Modrinth and CurseForge receive separate Fabric and NeoForge files. Their version identifiers are `5.2.0+1.21.1-fabric` and `5.2.0+1.21.1-neoforge`, including the Minecraft version and loader; the installed mod version remains `5.2.0`. Both are marked **release**, for Minecraft 1.21.1, Java 21, client and server.
-
-Data Attributes, Fzzy Config and the loader's language/runtime dependencies are marked required. Remnant is marked embedded because PlayerEx already includes its public JAR. Players should not install a second copy just to satisfy the dependency listing.
-
-For a partial failure, run the workflow again at the **same tag/commit** and choose only the failed target: `fabric-modrinth`, `fabric-curseforge`, `neoforge-modrinth`, `neoforge-curseforge` or `github`. Re-running `all` can duplicate files that were already uploaded.
-
-The GitHub release contains both JARs and the current changelog section. GitHub also provides source downloads for the tagged commit. Local source delivery should exclude build caches, run worlds, private instructions and temporary tests.
-
-## Releasing from Minecraft branches
-
-A tag uses the source and workflow at its tagged commit. It does not run every branch's publishing workflow. Create the release tag on the intended Minecraft branch; for a manual publish, explicitly select that branch or tag in the workflow's Run workflow menu.
-
-After an already published release, bump `mod_version` (for example, from `5.0.0` to `5.0.1`), move the relevant Unreleased notes into a dated `[5.0.1]` section, and tag that commit `v5.0.1`. The validation script requires the tag, installed version and changelog to agree. The 1.21.1 workflow publishes `5.0.1+1.21.1-fabric` and `5.0.1+1.21.1-neoforge`. Use a new version/tag for a hotfix so existing release files are not silently replaced.
-
-Publishing marks Ranged Weapon API, More RPG Library, Spell Power and Spell Engine optional on both loaders. Fabric additionally lists Mana Attributes and Trinkets; NeoForge lists Curios. These are project relationships, not pinned Fabric artifact IDs, so use each optional project's matching Minecraft/loader file. Optional publishing metadata does not install or bundle those mods into PlayerEx.
-
-## Changelog and descriptions
-
-Keep future notes under `[Unreleased]`. Before a release, move them into `## [version] - YYYY-MM-DD`, using only the relevant Added, Changed, Deprecated, Removed, Fixed or Security sections. `scripts/release.py` extracts that release alone for every destination. Link release headings to their GitHub tag comparisons and advance the Unreleased link after each version bump.
-
-`README.md` is the GitHub overview. `docs/MODRINTH_CURSEFORGE.md` is the shared copy-ready description for both marketplaces. Keep their player-facing information aligned.
-
-Screenshots live in `docs/images/`. The gallery starts with Attributes and includes Combat Stats, the inventory shortcut, and both optional magic tabs. The README uses local paths. The shared listing loads the same images from the GitHub `1.21.1` branch, so publish the images there before pasting the description.
-
-Standalone WizardEx and RelicEx are deprecated: their content is included in PlayerEx 5.0.0. Keep that notice in the project descriptions and release notes so users know to remove the old addon JARs when setting up this port.
+Keep the [shared storefront description](MODRINTH_CURSEFORGE.md) aligned with the README. The storefront images load from the GitHub `1.21.1` branch.
