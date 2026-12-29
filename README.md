@@ -25,7 +25,7 @@ If you keep losing fights by half a heart, try **Constitution** for more health.
 Hover over an attribute to see what it changes. Use the right arrow to spend a point or the left arrow to get it back with a **refund point**.
 
 <p align="center">
-<a href="docs/images/playerex-inventory-button.webp"><img src="docs/images/playerex-inventory-button.webp" width="336" loading="lazy" decoding="async" alt="The gold pencil opens PlayerEx from the right edge of your inventory."></a> <a href="docs/images/playerex-combat-stats.webp"><img src="docs/images/playerex-combat-stats.webp" width="292" loading="lazy" decoding="async" alt="Rowan’s Combat tab shows attack damage, critical hits, armor and more."></a>
+<a href="docs/images/playerex-inventory-button.webp"><img hspace="8" vspace="8" style="max-width: calc(100% - 16px);" src="docs/images/playerex-inventory-button.webp" width="360" loading="lazy" decoding="async" alt="The gold pencil opens PlayerEx from the right edge of your inventory."></a> <a href="docs/images/playerex-combat-stats.webp"><img hspace="8" vspace="8" style="max-width: calc(100% - 16px);" src="docs/images/playerex-combat-stats.webp" width="312" loading="lazy" decoding="async" alt="Rowan’s Combat tab shows attack damage, critical hits, armor and more."></a>
 </p>
 
 Your weapons and armor can level up too. Found a relic with a bonus you like? Take it to an anvil and infuse it into a matching piece of armor.
@@ -37,7 +37,7 @@ On **1.21.1**, **Spell Power Attributes** lets you spend points on schools like 
 On 1.21.1 NeoForge, **Iron’s Spells ’n Spellbooks** adds nine schools of its own. If you use both magic systems, you’ll see two tabs that share one pool of skill points.
 
 <p align="center">
-<a href="docs/images/playerex-spell-schools.webp"><img src="docs/images/playerex-spell-schools.webp" width="336" loading="lazy" decoding="async" alt="RPG Magic with seven points in Fire and its effect on Fire Power."></a> <a href="docs/images/playerex-irons-spell-schools.webp"><img src="docs/images/playerex-irons-spell-schools.webp" width="336" loading="lazy" decoding="async" alt="Iron’s nine spell schools, with five points in Ice raising Ice Power to 105%."></a>
+<a href="docs/images/playerex-spell-schools.webp"><img hspace="8" vspace="8" style="max-width: calc(100% - 16px);" src="docs/images/playerex-spell-schools.webp" width="336" loading="lazy" decoding="async" alt="RPG Magic with seven points in Fire and its effect on Fire Power."></a> <a href="docs/images/playerex-irons-spell-schools.webp"><img hspace="8" vspace="8" style="max-width: calc(100% - 16px);" src="docs/images/playerex-irons-spell-schools.webp" width="336" loading="lazy" decoding="async" alt="Iron’s nine spell schools, with five points in Ice raising Ice Power to 105%."></a>
 </p>
 
 ## Want to go past level 100?
