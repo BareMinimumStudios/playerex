@@ -10,7 +10,7 @@
 <a href="https://discord.com/invite/pcRw79hwey"><img src="docs/branding/community.webp" width="144" alt="Community" height="30"></a>
 </p>
 
-<p align="center"><strong>1.20.1 · 1.21.1 · 26.3 · Client &amp; Server</strong></p>
+<p align="center"><strong>Minecraft 1.20.1, 1.21.1 &amp; 26.3 · Fabric, Forge &amp; NeoForge · Client &amp; Server</strong></p>
 
 Back from the mines with a few levels to spare? Press **P** or click the **gold pencil** in your inventory. The **+** beside the XP bar spends some of your Minecraft levels on a PlayerEx level. You can save the skill points until you know what you want!
 
@@ -25,21 +25,19 @@ If you keep losing fights by half a heart, try **Constitution** for more health.
 Hover over an attribute to see what it changes. Use the right arrow to spend a point or the left arrow to get it back with a **refund point**.
 
 <p align="center">
-<a href="docs/images/playerex-inventory-button.webp"><img src="docs/images/playerex-inventory-button.webp" width="336" loading="lazy" decoding="async" alt="The gold pencil opens PlayerEx from the right edge of your inventory."></a>
-<a href="docs/images/playerex-combat-stats.webp"><img src="docs/images/playerex-combat-stats.webp" width="292" loading="lazy" decoding="async" alt="Rowan’s Combat tab shows attack damage, critical hits, armor and more."></a>
+<a href="docs/images/playerex-inventory-button.webp"><img src="docs/images/playerex-inventory-button.webp" width="336" loading="lazy" decoding="async" alt="The gold pencil opens PlayerEx from the right edge of your inventory."></a> <a href="docs/images/playerex-combat-stats.webp"><img src="docs/images/playerex-combat-stats.webp" width="292" loading="lazy" decoding="async" alt="Rowan’s Combat tab shows attack damage, critical hits, armor and more."></a>
 </p>
 
 Your weapons and armor can level up too. Found a relic with a bonus you like? Take it to an anvil and infuse it into a matching piece of armor.
 
 ## Playing a mage?
 
-On **1.21.1**, with **Spell Power Attributes**, you can spend points on schools like Fire and Frost. **More RPG Library** adds Water, Earth, Air and Nature. On Fabric, **Spell Engine** and **Mana Attributes** let you spend mana when you run out of runes for certain spells.
+On **1.21.1**, **Spell Power Attributes** lets you spend points on schools like Fire and Frost. **More RPG Library** adds Water, Earth, Air and Nature. On Fabric, **Spell Engine** and **Mana Attributes** let you spend mana when you run out of runes for certain spells.
 
 On 1.21.1 NeoForge, **Iron’s Spells ’n Spellbooks** adds nine schools of its own. If you use both magic systems, you’ll see two tabs that share one pool of skill points.
 
 <p align="center">
-<a href="docs/images/playerex-spell-schools.webp"><img src="docs/images/playerex-spell-schools.webp" width="336" loading="lazy" decoding="async" alt="RPG Magic with seven points in Fire and its effect on Fire Power."></a>
-<a href="docs/images/playerex-irons-spell-schools.webp"><img src="docs/images/playerex-irons-spell-schools.webp" width="336" loading="lazy" decoding="async" alt="Iron’s nine spell schools, with five points in Ice raising Ice Power to 105%."></a>
+<a href="docs/images/playerex-spell-schools.webp"><img src="docs/images/playerex-spell-schools.webp" width="336" loading="lazy" decoding="async" alt="RPG Magic with seven points in Fire and its effect on Fire Power."></a> <a href="docs/images/playerex-irons-spell-schools.webp"><img src="docs/images/playerex-irons-spell-schools.webp" width="336" loading="lazy" decoding="async" alt="Iron’s nine spell schools, with five points in Ice raising Ice Power to 105%."></a>
 </p>
 
 ## Want to go past level 100?

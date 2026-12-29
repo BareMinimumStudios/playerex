@@ -37,4 +37,4 @@ Storefront names follow `5.2.0+1.20.1-forge` and `5.2.0+26.3-fabric`. Publishing
 
 Set the Actions secrets `MODRINTH_TOKEN` for project `4UKlJSdk` and `CURSEFORGE_TOKEN` for project `958325`. The GitHub release job uses the built-in token with write access to releases. Build jobs need read access only.
 
-Keep the [shared storefront description](MODRINTH_CURSEFORGE.md) aligned with the README. The storefront images load from the GitHub `1.21.1` branch.
+Keep the [shared storefront description](MODRINTH_CURSEFORGE.md) aligned with the README. The storefront images load from the GitHub `main` branch.
